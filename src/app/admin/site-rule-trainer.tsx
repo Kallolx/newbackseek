@@ -43,7 +43,7 @@ function candidateValue(node: Element): string {
 
 function candidates(doc: Document, archived: Map<string, File>, source: URL): Record<Key, Candidate[]> {
   const fields = { title: [] as Candidate[], description: [] as Candidate[], images: [] as Candidate[], age: [] as Candidate[], location: [] as Candidate[], phone: [] as Candidate[], email: [] as Candidate[] };
-  const nodes = doc.querySelectorAll('title, meta[name="description"], meta[property="og:title"], meta[property="og:description"], meta[itemprop], h1, h2, h3, p, article, main, td, [class*="title"], [class*="description"], [class*="body"], [class*="city"], [class*="location"], a[href^="tel:"], a[href^="sms:"], a[href^="mailto:"]');
+  const nodes = doc.querySelectorAll('title, meta[name="description"], meta[property="og:title"], meta[property="og:description"], meta[itemprop], h1, h2, h3, p, li, article, main, td, [class*="title"], [class*="description"], [class*="body"], [class*="city"], [class*="location"], a[href^="tel:"], a[href^="sms:"], a[href^="mailto:"]');
   const add = (key: Key, node: Element, value: string) => {
     if (!value || fields[key].length >= 45) return;
     const selector = selectorFor(node, doc);

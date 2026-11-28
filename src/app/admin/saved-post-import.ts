@@ -4,7 +4,7 @@ export type SiteRule = { domain: string; name: string; selectors: { title: strin
 export type UntrainedPage = { file: File; domain: string; sourceUrl: string };
 
 const builtInRules: SiteRule[] = [
-  { domain: 'callescort.org', name: 'CallEscort', selectors: { title: 'meta[name="description"]', description: 'meta[name="description"]', images: '.fotorama__stage__frame img', age: '', location: '.product-info .product-info-list a[title^="browse all escort in"]', phone: '.product-info a[href^="tel:"]', email: '' } },
+  { domain: 'callescort.org', name: 'CallEscort', selectors: { title: 'meta[name="description"]', description: 'meta[name="description"]', images: '.fotorama__stage__frame img', age: '.product-info .product-info-list li:first-child', location: '.product-info .product-info-list a[title^="browse all escort in"]', phone: '.product-info a[href^="tel:"]', email: '' } },
   { domain: 'myescort.network', name: 'MyEscort', selectors: { title: '.ad-details h1[itemprop="disambiguatingDescription"]', description: '.ad-details tr.description td', images: '#photo-gallery img', age: 'meta[name="description"]', location: 'meta[itemprop="address"]', phone: 'meta[itemprop="telephone"]', email: '' } },
 ];
 
@@ -144,7 +144,10 @@ export async function readSavedPosts(input: File[], rules: SiteRule[] = []): Pro
     };
     const title = extracted.title.replace(/\s+/g, ' ').slice(0, 140);
     const description = extracted.description.slice(0, 2950);
-    const parsedAge = Number(extracted.age.match(/\b\d{2,3}\b/)?.[0]);
+    const callEscortAge = source.hostname.toLowerCase() === 'callescort.org'
+      ? [...document.querySelectorAll('.product-info .product-info-list li')].map(textWithLines).find(value => /^Age:\s*\d{2,3}\b/i.test(value))
+      : undefined;
+    const parsedAge = Number((callEscortAge || extracted.age).match(/\b\d{2,3}\b/)?.[0]);
     const { phone, email } = extracted;
     const location = extracted.location.replace(/\s+/g, ' ').slice(0, 200);
     const warnings: string[] = [];
