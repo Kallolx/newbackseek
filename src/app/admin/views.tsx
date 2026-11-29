@@ -47,7 +47,7 @@ function RankedList({ rows, empty, kind }: { rows: Ranked[]; empty: string; kind
     const label = kind === 'actions' ? actionNames[row.name] || readable(row.name) : kind === 'pages' ? pageName(row.name) : kind === 'countries' ? country?.label : kind === 'devices' ? readable(row.name) : row.name || 'Direct visit';
     return <div className={styles.row} key={row.name + index}><div className={styles.rowHead}>
       {country && <span className={styles.flag} aria-hidden="true">{country.flag}</span>}
-      <div className={styles.rowTitle}><Text size="sm" fw={600} lineClamp={1} title={label}>{label}</Text>{kind === 'pages' && <Text size="xs" c="dimmed" lineClamp={1} title={row.name}>{row.name}</Text>}</div>
+      <div className={styles.rowTitle}><Text size="sm" fw={600} lineClamp={1} title={label}>{label}</Text></div>
       <Text size="sm" fw={700}>{number(row.count)}</Text>
     </div><div className={styles.track}><span style={{ width: `${Math.max(3, row.count / highest * 100)}%` }} /></div></div>;
   })}</div>;
