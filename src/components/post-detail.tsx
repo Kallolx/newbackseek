@@ -31,12 +31,15 @@ export function PostDetail({ city, region, service, postId, account = false, ini
   // The ad whose details are on screen: refreshing the SAME ad (after pause, edit...) keeps showing it.
   const shownAd = useRef(initial && 'post' in initial ? `${account}:${postId}` : '');
   const { member, ready: sessionReady } = useMember();
-  const [favoriteState, setFavoriteState] = useState<{ postId: string; saved: boolean } | null>(null);
-  const favorite = Boolean(member && favoriteState?.postId === postId && favoriteState.saved);
+  const [favoriteState, setFavoriteState] = useState<{ postId: string; userId: string; saved: boolean } | null>(null);
+  const favorite = Boolean(member && favoriteState?.postId === postId && favoriteState.userId === member.id && favoriteState.saved);
   const [favoriteBusy, setFavoriteBusy] = useState(false);
-  const [phone, setPhone] = useState(account ? ready?.post.phone || '' : '');
+  const [phoneState, setPhoneState] = useState<{ postId: string; number: string } | null>(null);
+  const revealedPhone = phoneState?.postId === postId;
+  const phone = revealedPhone ? phoneState.number : '';
   const [phoneBusy, setPhoneBusy] = useState(false);
-  const [phoneChallenge, setPhoneChallenge] = useState(false);
+  const [phoneChallengePostId, setPhoneChallengePostId] = useState('');
+  const phoneChallenge = phoneChallengePostId === postId;
   const [captchaToken, setCaptchaToken] = useState('');
   const [message, setMessage] = useState('');
   const [shared, setShared] = useState(false);
@@ -48,7 +51,7 @@ export function PostDetail({ city, region, service, postId, account = false, ini
     const controller = new AbortController();
     fetch(`/api/account/favorites/${postId}`, { signal: controller.signal, cache: 'no-store' })
       .then(response => response.ok ? response.json() : null)
-      .then(result => { if (!controller.signal.aborted && result) setFavoriteState({ postId, saved: Boolean(result.saved) }); })
+      .then(result => { if (!controller.signal.aborted && result) setFavoriteState({ postId, userId: member.id, saved: Boolean(result.saved) }); })
       .catch(() => {});
     return () => controller.abort();
   }, [account, member, postId]);
@@ -77,7 +80,7 @@ export function PostDetail({ city, region, service, postId, account = false, ini
       const response = await fetch(`/api/account/favorites/${postId}`, { method: favorite ? 'DELETE' : 'PUT', credentials: 'same-origin' });
       if (response.status === 401) { window.location.assign('/auth?next=' + encodeURIComponent(window.location.pathname)); return; }
       if (!response.ok) throw new Error('Could not update Favorites. Try again.');
-      setFavoriteState({ postId, saved: Boolean((await response.json()).saved) });
+      setFavoriteState({ postId, userId: member.id, saved: Boolean((await response.json()).saved) });
       window.umami?.track(favorite ? 'favorite_removed' : 'favorite_added', { postId });
     } catch (cause) { setMessage(cause instanceof Error ? cause.message : 'Could not update Favorites.'); }
     finally { setFavoriteBusy(false); }
@@ -87,9 +90,9 @@ export function PostDetail({ city, region, service, postId, account = false, ini
     try {
       const response = await fetch(`/api/ads/${postId}/reveal-phone`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ captchaToken: token }) });
       const result = await response.json();
-      if (result.code === 'CHALLENGE_REQUIRED') { setPhoneChallenge(true); return; }
+      if (result.code === 'CHALLENGE_REQUIRED') { setPhoneChallengePostId(postId); setCaptchaToken(''); return; }
       if (!response.ok) throw new Error(result.error || 'Could not show the number.');
-      setPhone(result.phone || ''); setPhoneChallenge(false);
+      setPhoneState({ postId, number: result.phone || '' }); setPhoneChallengePostId('');
       window.umami?.track('phone_reveal', { postId });
     } catch (cause) { setMessage(cause instanceof Error ? cause.message : 'Could not show the number.'); }
     finally { setPhoneBusy(false); }
@@ -107,8 +110,8 @@ export function PostDetail({ city, region, service, postId, account = false, ini
       {!account && <button className="favorite-button" type="button" aria-pressed={favorite} disabled={!sessionReady || favoriteBusy} onClick={()=>void toggleFavorite()}><FiHeart aria-hidden="true" fill={favorite ? 'currentColor' : 'none'} />{favorite ? 'Saved to Favorites' : 'Save to Favorites'}</button>}
     </div>
     <PhotoGallery title={post.title} photos={photos.filter(photo => photo.variants.full?.url || photo.variants.card?.url).map(photo => ({ src: (photo.variants.full?.url || photo.variants.card?.url)!, thumbnail: photo.variants.thumb?.url || photo.variants.card?.url, preview: photo.variants.card?.url }))} />
-    <dl className="post-facts"><div><dt>Age</dt><dd>{post.age}</dd></div><div><dt>Location</dt><dd>{post.location || (region && region.name !== city.name ? `${city.name}, ${region.name}` : city.name)}</dd></div><div><dt>Phone</dt><dd>{account ? post.phone || 'Not provided' : phone ? <a href={`tel:${phone.replace(/[^+\d]/g, '')}`} onClick={()=>window.umami?.track('phone_click',{postId})}>{phone}</a> : <button type="button" className="phone-reveal" disabled={phoneBusy} onClick={()=>void revealPhone()} aria-label="Show phone number">•••• •••• · {phoneBusy ? 'Showing…' : 'Show number'}</button>}</dd></div><div><dt>Contact email</dt><dd>{post.contact_email ? <a href={`mailto:${post.contact_email}`} onClick={()=>window.umami?.track('email_click',{postId})}>{post.contact_email}</a> : 'Not provided'}</dd></div></dl>
-    {phoneChallenge && !phone && <div className="phone-challenge"><p>Complete the check to show this number.</p><Turnstile onToken={setCaptchaToken} onError={()=>setMessage('Security check could not load. Try again.')} /><button type="button" disabled={!captchaToken || phoneBusy} onClick={()=>void revealPhone(captchaToken)}>Show number</button></div>}
+    <dl className="post-facts"><div><dt>Age</dt><dd>{post.age}</dd></div><div><dt>Location</dt><dd>{post.location || (region && region.name !== city.name ? `${city.name}, ${region.name}` : city.name)}</dd></div><div><dt>Phone</dt><dd>{account ? post.phone || 'Not provided' : phone ? <a href={`tel:${phone.replace(/[^+\d]/g, '')}`} onClick={()=>window.umami?.track('phone_click',{postId})}>{phone}</a> : revealedPhone ? 'Not provided' : <button type="button" className="phone-reveal" disabled={phoneBusy || phoneChallenge} onClick={()=>void revealPhone()} aria-label="Show phone number">•••• •••• · {phoneBusy ? 'Showing…' : 'Show number'}</button>}</dd></div><div><dt>Contact email</dt><dd>{post.contact_email ? <a href={`mailto:${post.contact_email}`} onClick={()=>window.umami?.track('email_click',{postId})}>{post.contact_email}</a> : 'Not provided'}</dd></div></dl>
+    {phoneChallenge && !revealedPhone && <div className="phone-challenge"><p>Complete the check to show this number.</p><Turnstile onToken={setCaptchaToken} onError={()=>setMessage('Security check could not load. Try again.')} /><button type="button" disabled={!captchaToken || phoneBusy} onClick={()=>void revealPhone(captchaToken)}>Show number</button></div>}
     <section className="post-description"><h2>About this post</h2><p style={{ whiteSpace: 'pre-wrap' }}>{post.description}</p></section>
     <div className="post-actions">
       <span>[AD ID: {postId}]</span>

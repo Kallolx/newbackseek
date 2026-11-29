@@ -2,7 +2,11 @@
 
 Umami runs in the production Compose project on the existing VPS. Its PostgreSQL data is in the separate `umami_data` volume. The dashboard listens only on `127.0.0.1:3003` on the VPS; Caddy exposes only `/stats/script.js` and `/stats/api/send` on the public site. The admin Views page calls Umami from the API container using a private API key.
 
-## One-time setup
+## Production status
+
+Umami's database and application are running. The default password has been replaced. The website ID and private API key are in `backend/.env` on the VPS. The Umami administrator password is in `/srv/backpagenew/umami-admin-password` with owner-only permissions. Retrieve it over SSH when needed, then change it in Umami Settings → Security. Do not paste the password or API key into chat or commit either file.
+
+## Rebuild setup on a new VPS
 
 From `/srv/backpagenew/app` on the VPS, add these values to `backend/.env`. Generate each secret separately with `openssl rand -hex 32`; do not copy the examples. Keep the file private and never commit it.
 
@@ -24,7 +28,7 @@ From your computer, open a private SSH tunnel:
 ssh -i "$env:USERPROFILE\.ssh\backpagenew-codex" -L 3003:127.0.0.1:3003 backpagenew@192.255.228.253
 ```
 
-Keep that terminal open and visit `http://localhost:3003`. Sign in with Umami's initial `admin` / `umami` credentials and **change the password immediately**. In Umami, create a website named BackpageNew with domain `backpagenew.com`. Copy its website ID. Under Settings → API keys create a private key for the API integration. Add both to `backend/.env` on the VPS:
+Keep that terminal open and visit `http://localhost:3003`. On a new installation, sign in with Umami's initial `admin` / `umami` credentials and **change the password immediately**. In Umami, create a website named BackpageNew with domain `backpagenew.com`. Copy its website ID. Under Settings → API keys create a private key for the API integration. Add both to `backend/.env` on the VPS:
 
 ```dotenv
 UMAMI_WEBSITE_ID=<website UUID>
