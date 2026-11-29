@@ -11,6 +11,7 @@ import { DetailSkeleton, FormSkeleton } from '../components/skeletons';
 import { Verification } from './verification';
 import { AccountSettings } from './account-settings';
 import { Wallet } from './wallet';
+import { Favorites } from './favorites';
 import { PostCard } from '../components/post-card';
 import { PostPagination } from '../components/post-pagination';
 import { refreshMember, useMember, type MemberSession } from './session';
@@ -53,7 +54,7 @@ export function AccountArea() {
   return (
     <main id="main" onClickCapture={accountLinkClick} className={'shell ' + styles.page}>
       <nav className={styles.menu} aria-label="Account menu">
-        {[['post', 'Post an Ad'], ['wallet', 'Wallet'], ['verification', 'Verification'], ['settings', 'Account Settings']].map(([path, label]) => (
+        {[['post', 'Post an Ad'], ['wallet', 'Wallet'], ['favorites', 'Favorites'], ['verification', 'Verification'], ['settings', 'Account Settings']].map(([path, label]) => (
           <span key={path}>[ <Link href={'/myaccount/' + path} aria-current={current === path ? 'page' : undefined}>{label}{path === 'verification' && !(member.verified || member.verificationStatus === 'approved') && <i className={styles.pendingDot} role="img" aria-label={member.verificationStatus === 'pending' ? 'Verification under review' : 'Verification not completed'} data-review={member.verificationStatus === 'pending' || undefined} />}</Link> ]</span>
         ))}
       </nav>
@@ -63,6 +64,7 @@ export function AccountArea() {
       {current === 'post' && <MemberPostForm member={member} />}
       {current === 'settings' && <AccountSettings member={member} />}
       {current === 'wallet' && <Wallet />}
+      {current === 'favorites' && <Favorites />}
       {current === 'verification' && <Verification member={member} />}
       {current === 'posts' && <MemberDetails member={member} id={section[1]} editing={section[2]==='edit'} />}
     </main>

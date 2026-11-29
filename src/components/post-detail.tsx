@@ -2,23 +2,20 @@
 
 import { FeedbackToast } from './toast';
 import Link from 'next/link';
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { FiArrowLeft, FiHeart } from 'react-icons/fi';
 import { EmptyState } from './page-state';
 import { DetailSkeleton } from './skeletons';
 import { PhotoGallery } from './photo-gallery';
 import { AdActions } from '../member/ad-actions';
+import { Turnstile } from './turnstile';
+import { useMember } from '../member/session';
 
 type Place = { name: string; href: string };
 type Variants = { full?: { url: string }; card?: { url: string }; thumb?: { url: string } };
-type Post = { id: string; title: string; description: string; age: number; location: string; phone: string; contact_email?: string; status?: string; created_at: string; category_slug: string; image?: Variants | null };
+type Post = { id: string; title: string; description: string; age: number; location: string; phone?: string; contact_email?: string; status?: string; created_at: string; category_slug: string; image?: Variants | null };
 type Photo = { id: string; variants: Variants };
 type RecentPost = { id: string; title: string; age: number; location?: string; image?: Variants | null };
-
-const FAVORITES_KEY = 'bpn-favorites';
-function readFavorites(): string[] { try { const value = JSON.parse(localStorage.getItem(FAVORITES_KEY) || '[]'); return Array.isArray(value) ? value.map(String) : []; } catch { return []; } }
-const favoritesEvent = 'bpn-favorites';
-function subscribeFavorites(listener: () => void) { window.addEventListener(favoritesEvent, listener); window.addEventListener('storage', listener); return () => { window.removeEventListener(favoritesEvent, listener); window.removeEventListener('storage', listener); }; }
 
 type Initial = { post: Post; images: Photo[]; recent: RecentPost[] } | { missing: true };
 
@@ -33,11 +30,28 @@ export function PostDetail({ city, region, service, postId, account = false, ini
   const usedInitial = useRef(Boolean(initial) && !refreshInitial);
   // The ad whose details are on screen: refreshing the SAME ad (after pause, edit...) keeps showing it.
   const shownAd = useRef(initial && 'post' in initial ? `${account}:${postId}` : '');
-  const favorite = useSyncExternalStore(subscribeFavorites, () => readFavorites().includes(postId), () => false);
+  const { member, ready: sessionReady } = useMember();
+  const [favoriteState, setFavoriteState] = useState<{ postId: string; saved: boolean } | null>(null);
+  const favorite = Boolean(member && favoriteState?.postId === postId && favoriteState.saved);
+  const [favoriteBusy, setFavoriteBusy] = useState(false);
+  const [phone, setPhone] = useState(account ? ready?.post.phone || '' : '');
+  const [phoneBusy, setPhoneBusy] = useState(false);
+  const [phoneChallenge, setPhoneChallenge] = useState(false);
+  const [captchaToken, setCaptchaToken] = useState('');
   const [message, setMessage] = useState('');
   const [shared, setShared] = useState(false);
   const [revision, setRevision] = useState(0);
+  const [renderedAt] = useState(() => Date.now());
   const Container = account ? 'section' : 'main';
+  useEffect(() => {
+    if (account || !member) return;
+    const controller = new AbortController();
+    fetch(`/api/account/favorites/${postId}`, { signal: controller.signal, cache: 'no-store' })
+      .then(response => response.ok ? response.json() : null)
+      .then(result => { if (!controller.signal.aborted && result) setFavoriteState({ postId, saved: Boolean(result.saved) }); })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [account, member, postId]);
   useEffect(() => {
     if (usedInitial.current) { usedInitial.current = false; return; }
     const controller = new AbortController();
@@ -55,12 +69,30 @@ export function PostDetail({ city, region, service, postId, account = false, ini
   }, [postId, city.href, service.slug, account, revision]);
   if (loading) return <Container className={account ? 'post-detail' : 'shell browse-page post-detail'}><DetailSkeleton crumbs={!account} /></Container>;
   if (!post || error) return <Container className={account ? '' : 'shell browse-page'}><EmptyState title="Ad unavailable" description={error || 'This ad is no longer available.'} href={account ? '/myaccount' : city.href + '/' + service.slug} action={account ? 'My ads' : 'Browse ads'} /></Container>;
-  const hours = Math.max(0, Math.floor((Date.now() - Date.parse(post.created_at)) / 3600000));
-  function toggleFavorite() {
-    const next = !favorite;
-    const list = readFavorites().filter(id => id !== postId);
-    try { localStorage.setItem(FAVORITES_KEY, JSON.stringify(next ? [...list, postId] : list)); } catch {}
-    window.dispatchEvent(new Event(favoritesEvent));
+  const hours = Math.max(0, Math.floor((renderedAt - Date.parse(post.created_at)) / 3600000));
+  async function toggleFavorite() {
+    if (!member) { window.location.assign('/auth?next=' + encodeURIComponent(window.location.pathname)); return; }
+    setFavoriteBusy(true);
+    try {
+      const response = await fetch(`/api/account/favorites/${postId}`, { method: favorite ? 'DELETE' : 'PUT', credentials: 'same-origin' });
+      if (response.status === 401) { window.location.assign('/auth?next=' + encodeURIComponent(window.location.pathname)); return; }
+      if (!response.ok) throw new Error('Could not update Favorites. Try again.');
+      setFavoriteState({ postId, saved: Boolean((await response.json()).saved) });
+      window.umami?.track(favorite ? 'favorite_removed' : 'favorite_added', { postId });
+    } catch (cause) { setMessage(cause instanceof Error ? cause.message : 'Could not update Favorites.'); }
+    finally { setFavoriteBusy(false); }
+  }
+  async function revealPhone(token = '') {
+    setPhoneBusy(true);
+    try {
+      const response = await fetch(`/api/ads/${postId}/reveal-phone`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ captchaToken: token }) });
+      const result = await response.json();
+      if (result.code === 'CHALLENGE_REQUIRED') { setPhoneChallenge(true); return; }
+      if (!response.ok) throw new Error(result.error || 'Could not show the number.');
+      setPhone(result.phone || ''); setPhoneChallenge(false);
+      window.umami?.track('phone_reveal', { postId });
+    } catch (cause) { setMessage(cause instanceof Error ? cause.message : 'Could not show the number.'); }
+    finally { setPhoneBusy(false); }
   }
   return <Container id={account ? undefined : 'main'} className={account ? 'post-detail' : 'shell browse-page post-detail'}>
     {account
@@ -72,15 +104,16 @@ export function PostDetail({ city, region, service, postId, account = false, ini
     </div>
     <div className="post-meta">
       <p suppressHydrationWarning>Posted: {hours === 1 ? '1 hour ago' : `${hours} hours ago`}</p>
-      {!account && <button className="favorite-button" type="button" aria-pressed={favorite} onClick={toggleFavorite}><FiHeart aria-hidden="true" fill={favorite ? 'currentColor' : 'none'} />{favorite ? 'Saved to Favorites' : 'Save to Favorites'}</button>}
+      {!account && <button className="favorite-button" type="button" aria-pressed={favorite} disabled={!sessionReady || favoriteBusy} onClick={()=>void toggleFavorite()}><FiHeart aria-hidden="true" fill={favorite ? 'currentColor' : 'none'} />{favorite ? 'Saved to Favorites' : 'Save to Favorites'}</button>}
     </div>
     <PhotoGallery title={post.title} photos={photos.filter(photo => photo.variants.full?.url || photo.variants.card?.url).map(photo => ({ src: (photo.variants.full?.url || photo.variants.card?.url)!, thumbnail: photo.variants.thumb?.url || photo.variants.card?.url, preview: photo.variants.card?.url }))} />
-    <dl className="post-facts"><div><dt>Age</dt><dd>{post.age}</dd></div><div><dt>Location</dt><dd>{post.location || (region && region.name !== city.name ? `${city.name}, ${region.name}` : city.name)}</dd></div><div><dt>Phone</dt><dd>{post.phone ? <a href={`tel:${post.phone.replace(/[^+\d]/g, '')}`}>{post.phone}</a> : 'Not provided'}</dd></div><div><dt>Contact email</dt><dd>{post.contact_email ? <a href={`mailto:${post.contact_email}`}>{post.contact_email}</a> : 'Not provided'}</dd></div></dl>
-    <section className="post-description"><h2>About this post</h2><p style={{ whiteSpace: 'pre-wrap' }}>{post.description}</p>{post.phone && <p>Phone: <a href={`tel:${post.phone}`}>{post.phone}</a></p>}</section>
+    <dl className="post-facts"><div><dt>Age</dt><dd>{post.age}</dd></div><div><dt>Location</dt><dd>{post.location || (region && region.name !== city.name ? `${city.name}, ${region.name}` : city.name)}</dd></div><div><dt>Phone</dt><dd>{account ? post.phone || 'Not provided' : phone ? <a href={`tel:${phone.replace(/[^+\d]/g, '')}`} onClick={()=>window.umami?.track('phone_click',{postId})}>{phone}</a> : <button type="button" className="phone-reveal" disabled={phoneBusy} onClick={()=>void revealPhone()} aria-label="Show phone number">•••• •••• · {phoneBusy ? 'Showing…' : 'Show number'}</button>}</dd></div><div><dt>Contact email</dt><dd>{post.contact_email ? <a href={`mailto:${post.contact_email}`} onClick={()=>window.umami?.track('email_click',{postId})}>{post.contact_email}</a> : 'Not provided'}</dd></div></dl>
+    {phoneChallenge && !phone && <div className="phone-challenge"><p>Complete the check to show this number.</p><Turnstile onToken={setCaptchaToken} onError={()=>setMessage('Security check could not load. Try again.')} /><button type="button" disabled={!captchaToken || phoneBusy} onClick={()=>void revealPhone(captchaToken)}>Show number</button></div>}
+    <section className="post-description"><h2>About this post</h2><p style={{ whiteSpace: 'pre-wrap' }}>{post.description}</p></section>
     <div className="post-actions">
       <span>[AD ID: {postId}]</span>
-      <button type="button" onClick={async () => { try { if (navigator.share) await navigator.share({ title: post.title, url: window.location.href }); else { await navigator.clipboard.writeText(window.location.href); setShared(true); setMessage('Link copied.'); } } catch {} }}>{shared ? '[Link copied]' : '[Share]'}</button>
-      {!account && <button className="report-ad" type="button" onClick={async () => { const reason = window.prompt('Why are you reporting this ad?'); if (!reason) return; const response = await fetch('/api/reports', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ adId: Number(postId), reason }) }); setMessage(response.ok ? 'Report submitted.' : 'Please sign in to report this ad.'); }}>[Report this ad]</button>}
+      <button type="button" onClick={async () => { try { if (navigator.share) await navigator.share({ title: post.title, url: window.location.href }); else { await navigator.clipboard.writeText(window.location.href); setShared(true); setMessage('Link copied.'); } window.umami?.track('post_share', { postId }); } catch {} }}>{shared ? '[Link copied]' : '[Share]'}</button>
+      {!account && <button className="report-ad" type="button" onClick={async () => { const reason = window.prompt('Why are you reporting this ad?'); if (!reason) return; const response = await fetch('/api/reports', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ adId: Number(postId), reason }) }); if (response.ok) window.umami?.track('post_report', { postId }); setMessage(response.ok ? 'Report submitted.' : 'Please sign in to report this ad.'); }}>[Report this ad]</button>}
     </div>
     <FeedbackToast message={message} type="info" />
     {recent.length > 0 && <section className="recent-posts">

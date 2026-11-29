@@ -65,6 +65,13 @@ backpagenew.com, www.backpagenew.com {
         header_up X-Backpagenew-App "public"
     }
   }
+  # The analytics dashboard stays private on the VPS. Only its tiny tracker and
+  # anonymous event receiver are reachable through the public site.
+  @umamiBeacon path /stats/script.js /stats/api/send
+  handle @umamiBeacon {
+    uri strip_prefix /stats
+    reverse_proxy umami:3000
+  }
   @api path /api/*
   handle @api {
     reverse_proxy api:4000 {

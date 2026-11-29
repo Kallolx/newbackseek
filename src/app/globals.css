@@ -243,6 +243,13 @@ html[data-member="yes"] .header-member-nav .nav-out { display: none; }
 .favorite-button { display: inline-flex; align-items: center; gap: 5px; padding: 4px 9px; border: 1px solid #ddd; border-radius: 20px; background: white; color: var(--ink); font: inherit; font-size: 12px; cursor: pointer; }
 .favorite-button svg { width: 15px; height: 15px; color: #c8203f; }
 .favorite-button[aria-pressed="true"] { color: #c8203f; }
+.favorite-remove { position: relative; z-index: 2; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border: 1px solid #e9b7bf; border-radius: 8px; background: #fff4f5; color: #b91c30; cursor: pointer; }
+.phone-reveal { border: 1px solid #b8c5d8; border-radius: 7px; padding: 3px 9px; background: #f4f7fc; color: #152f59; font: inherit; font-weight: 600; cursor: pointer; }
+.phone-reveal:disabled { opacity: .65; cursor: wait; }
+.phone-challenge { margin: 12px 0; padding: 12px; border: 1px solid #c8d3e3; border-radius: 9px; }
+.phone-challenge p { margin: 0 0 8px; font-size: 13px; }
+.phone-challenge > button { margin-top: 8px; padding: 7px 12px; border: 0; border-radius: 7px; background: #173467; color: white; font: inherit; cursor: pointer; }
+.phone-challenge > button:disabled { opacity: .55; }
 .post-gallery-viewer { position: relative; overflow: hidden; margin-top: 20px; border-radius: 7px; background: #171717; }
 .post-gallery-viewer > button { position: absolute; z-index: 1; top: 50%; transform: translateY(-50%); width: 34px; border: 0; border-radius: 4px; background: #171717b3; color: white; font-size: 30px; cursor: pointer; }
 .post-gallery-viewer > button:first-child { left: 6px; }

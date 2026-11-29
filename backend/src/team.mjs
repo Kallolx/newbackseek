@@ -6,17 +6,18 @@ import { hashPassword } from './security.mjs';
 
 export const PERMISSIONS = [
   ['overview', 'Overview'], ['ads', 'All Ads'], ['publish', 'Ad Publish'], ['bump', 'Bump post'], ['distribute', 'Distribute post'],
-  ['planner', 'Post planner'], ['seo', 'SEO'], ['users', 'Users'], ['media', 'Media'], ['reports', 'Reports'], ['verification', 'Verification'], ['health', 'System health'],
+  ['planner', 'Post planner'], ['views', 'Views'], ['seo', 'SEO'], ['users', 'Users'], ['media', 'Media'], ['reports', 'Reports'], ['verification', 'Verification'], ['health', 'System health'],
   ['security', 'Security'], ['vpn', 'VPN'],
 ];
 const KEYS = PERMISSIONS.map(([key]) => key);
 // Members and SEO (it can hide the whole site from Google) are off until an administrator turns them on.
-export const DEFAULT_PERMISSIONS = KEYS.filter((key) => !['users', 'seo'].includes(key));
+export const DEFAULT_PERMISSIONS = KEYS.filter((key) => !['users', 'seo', 'views'].includes(key));
 
 const ANY = ['*'];
 const routes = {
   'GET /api/admin/summary': ANY,
   'GET /api/admin/health/system': ['overview', 'health'],
+  'GET /api/admin/views': ['views'],
   'GET /api/admin/ads/:id': ['ads', 'publish', 'bump', 'distribute'],
   'POST /api/admin/ads': ['publish'],
   'PATCH /api/admin/ads/:id': ['ads', 'publish'],

@@ -5,6 +5,7 @@ services:
       dockerfile: Dockerfile
       args:
         NEXT_PUBLIC_TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:-}
+        UMAMI_WEBSITE_ID: ${UMAMI_WEBSITE_ID:-}
     container_name: backpagenew-frontend
     volumes:
       - public_static:/app/static-archive
@@ -16,6 +17,7 @@ services:
       # Server-rendered listings read the API directly on the private network.
       API_INTERNAL_URL: http://api:4000
       REVALIDATE_SECRET: ${REVALIDATE_SECRET:-}
+      UMAMI_WEBSITE_ID: ${UMAMI_WEBSITE_ID:-}
     # Caddy will later be the only public entry point. Keeping this local
     # lets us test safely before moving the domain from Vercel.
     ports:
@@ -82,6 +84,34 @@ services:
       - queue_data:/data
     restart: unless-stopped
 
+  umami-db:
+    image: postgres:18-alpine
+    profiles: ['analytics']
+    environment:
+      POSTGRES_DB: umami
+      POSTGRES_USER: umami
+      POSTGRES_PASSWORD: ${UMAMI_DB_PASSWORD:-set-before-enabling-analytics}
+    volumes:
+      - umami_data:/var/lib/postgresql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U umami']
+      interval: 5s
+      retries: 12
+    restart: unless-stopped
+
+  umami:
+    image: docker.umami.is/umami-software/umami:latest
+    profiles: ['analytics']
+    environment:
+      DATABASE_URL: postgresql://umami:${UMAMI_DB_PASSWORD:-set-before-enabling-analytics}@umami-db:5432/umami
+      APP_SECRET: ${UMAMI_APP_SECRET:-set-before-enabling-analytics}
+    depends_on:
+      umami-db:
+        condition: service_healthy
+    ports:
+      - '127.0.0.1:3003:3000'
+    restart: unless-stopped
+
   migrate:
     build:
       context: ./backend
@@ -104,6 +134,7 @@ services:
     environment:
       # Tells the public site to refresh cached pages when ads change.
       FRONTEND_INTERNAL_URL: http://frontend:3000
+      UMAMI_INTERNAL_URL: http://umami:3000
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -153,3 +184,4 @@ volumes:
   caddy_config:
   postgres_data:
   queue_data:
+  umami_data:

@@ -21,6 +21,7 @@ import { UsersList,type UserRow } from './users-list';
 import { TeamCenter } from './team';
 import { PostPlanner } from './planner';
 import { SeoCenter } from './seo';
+import { ViewsCenter } from './views';
 import { canOpen,type Account } from './access';
 import { AdminMobileNavigation } from './mobile-navigation';
 import { PostCard } from '../../components/post-card';
@@ -34,7 +35,7 @@ type LiveRow={verified?:boolean;verified_by_admin?:boolean;id:string;title?:stri
 type Variants={card?:{url:string};full?:{url:string}};
 type Listing={items:LiveRow[];total:number;page:number;pageSize:number};
 type Summary={counts:{users:number;ads:number;published:number;pending:number;media:number;reports:number;verifications:number};daily:{day:string;ads:number;users:number}[]};
-const nav=[['Overview',FiGrid],['Ads',FiFileText],['Publish',FiPlus],['Import',FiFolder],['Bump post',FiArrowUp],['Distribute post',FiMapPin],['Post planner',FiCalendar],['SEO',FiTrendingUp],['Users',FiUsers],['Media',FiImage],['Reports',FiFlag],['Verification',FiShield],['System health',FiActivity],['Security',FiLock],['VPN',FiWifi],['Team',FiUserPlus]] as const;
+const nav=[['Overview',FiGrid],['Views',FiTrendingUp],['Ads',FiFileText],['Publish',FiPlus],['Import',FiFolder],['Bump post',FiArrowUp],['Distribute post',FiMapPin],['Post planner',FiCalendar],['SEO',FiTrendingUp],['Users',FiUsers],['Media',FiImage],['Reports',FiFlag],['Verification',FiShield],['System health',FiActivity],['Security',FiLock],['VPN',FiWifi],['Team',FiUserPlus]] as const;
 type Screen=typeof nav[number][0];
 const label=(screen:string)=>screen==='Ads'?'All Ads':screen==='Publish'?'Ad Publish':screen==='Import'?'Import posts':screen;
 function mapAd(row:LiveRow):Ad{return{id:Number(row.id),title:row.title||'',description:row.description||'',category:row.category_slug||'',owner:row.owner||'',targets:row.targets||[],images:(row.images||[]).flatMap(image=>image.variants.card?.url?[image.variants.card.url]:[]),status:(row.status[0].toUpperCase()+row.status.slice(1)) as AdStatus,updated:row.updated_at||row.created_at,age:row.age,location:row.location,phone:row.phone,email:row.contact_email||''};}
@@ -92,6 +93,7 @@ export function AdminDashboard({locations,categories}:{locations:LocationCountry
   <AppShell.Main id="main"><Box className={styles.content}><Group justify="space-between" mb="lg" wrap="nowrap"><div><Title order={1} size="h2">{label(screen)}</Title><Text size="sm" c="dimmed">{screen==='Overview'?'Live account, listing and review activity.':screen==='Users'?'Manage member access and account status.':screen==='Media'?'Pictures, storage use and health of the image system.':''}</Text></div>{allowed&&may('Publish')&&['Overview','Ads'].includes(screen)&&<Button style={{flexShrink:0}} leftSection={<FiPlus/>} onClick={()=>{setSource(undefined);setActiveImportId(null);router.push(adminRoutes.Publish);}}>Create ad</Button>}</Group>
   {!account?<LoadingRows/>:!allowed?<EmptyState title="No access to this section" description={menu.length?'Opening a section you can use…':'Your account has no sections yet. Ask an administrator to give you access.'}/>:<>
   {screen==='Overview'&&<Stack><SimpleGrid cols={{base:2,lg:4}}>{[['Published ads',summary.data?.counts.published,'Ads'],['Pending ads',summary.data?.counts.pending,'Ads'],['Member accounts',summary.data?.counts.users,'Users'],['Open reports',summary.data?.counts.reports,'Reports']].map(([name,count,destination])=><Paper key={String(name)} withBorder p="md" radius="md"><Text size="sm" c="dimmed">{name}</Text>{summary.loading?<Skeleton height={32} mt="xs"/>:<Title order={2}>{count??0}</Title>}{may(String(destination))&&<Button variant="subtle" size="compact-xs" mt="sm" onClick={()=>router.push(adminRoutes[destination as Screen])}>View {String(name).toLowerCase()}</Button>}</Paper>)}</SimpleGrid><Paper withBorder p="md" radius="md"><Title order={3} size="h4" mb="md">New ads and accounts · last 7 days</Title>{summary.loading?<Skeleton height={220}/>:summary.error?<EmptyState title="Activity could not load" description="Retry to get current figures." action="Retry" onAction={summary.reload}/>:<AreaChart h={220} data={summary.data?.daily||[]} dataKey="day" series={[{name:'ads',color:'indigo.6'},{name:'users',color:'teal.6'}]} withLegend/>}</Paper><Monitoring compact/></Stack>}
+  {screen==='Views'&&<ViewsCenter/>}
   {screen==='System health'&&<Monitoring/>}
   {screen==='Security'&&<SecurityCenter/>}
   {screen==='VPN'&&<VpnCenter/>}

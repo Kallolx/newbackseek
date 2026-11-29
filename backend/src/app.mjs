@@ -25,6 +25,7 @@ import { teamRoutes, managerMay } from "./team.mjs";
 import { plannerRoutes } from "./planner.mjs";
 import { seoRoutes } from "./seo.mjs";
 import { accountSecurity, startSecondStep } from "./account-security.mjs";
+import { viewsRoutes } from './views.mjs';
 import { pictureUpload, MAX_PICTURE_BYTES } from "./picture-upload.mjs";
 import { cached, publicDataChanged, changesPublicData } from "./public-cache.mjs";
 
@@ -60,6 +61,8 @@ const cookieOptions = {
 };
 const googleStateCookie =
   config.NODE_ENV === "production" ? "__Host-bpn-google-state" : "bpn-google-state";
+const googleNextCookie = config.NODE_ENV === 'production' ? '__Host-bpn-google-next' : 'bpn-google-next';
+const safePostDestination = (value) => value === '/myaccount/post' || value === '/myaccount/favorites' || /^\/browse\/(?:[a-z0-9-]+\/){4,}\d+$/.test(value) ? value : '/myaccount';
 const googleClient = config.GOOGLE_CLIENT_ID
   ? new OAuth2Client(config.GOOGLE_CLIENT_ID)
   : null;
@@ -310,6 +313,8 @@ export async function buildApp() {
     if (appContext(req) !== "public" || !googleClient || !config.GOOGLE_CLIENT_SECRET || !config.GOOGLE_REDIRECT_URI)
       throw fail(503, "Google sign-in is not configured");
     const state = token();
+    const destination = safePostDestination(String(req.query?.next || ''));
+    reply.setCookie(googleNextCookie, destination, { path: '/', httpOnly: true, secure: config.NODE_ENV === 'production', sameSite: 'lax', maxAge: 600 });
     reply.setCookie(googleStateCookie, state, {
       path: "/",
       httpOnly: true,
@@ -331,7 +336,9 @@ export async function buildApp() {
   app.get("/api/auth/google/callback", async (req, reply) => {
     const query = z.object({ code: z.string().min(1), state: z.string().min(1) }).parse(req.query);
     const expectedState = req.cookies[googleStateCookie];
+    const destination = safePostDestination(req.cookies[googleNextCookie] || '');
     reply.clearCookie(googleStateCookie, { path: "/", secure: cookieOptions.secure });
+    reply.clearCookie(googleNextCookie, { path: '/', secure: cookieOptions.secure });
     if (!expectedState || digest(expectedState) !== digest(query.state))
       return reply.code(303).redirect(`${config.SITE_ORIGIN}/auth?error=google_state`);
     if (!googleClient || !config.GOOGLE_CLIENT_SECRET || !config.GOOGLE_REDIRECT_URI)
@@ -361,9 +368,9 @@ export async function buildApp() {
         [user] = await sql`insert into users (email,username,password_hash,google_subject,email_verified_at,password_set) values (${profile.email},${username},${await hashPassword(token())},${profile.sub},now(),false) returning id,email,username,role,totp_enabled_at`;
       }
       await sql`update users set email_verified_at=coalesce(email_verified_at,now()) where id=${user.id}`;
-      if (await startSecondStep(reply, user)) return reply.code(303).redirect(`${config.SITE_ORIGIN}/auth?step=two-factor`);
+      if (await startSecondStep(reply, user)) return reply.code(303).redirect(`${config.SITE_ORIGIN}/auth?step=two-factor&next=${encodeURIComponent(destination)}`);
       await session(reply, user.id);
-      return reply.code(303).redirect(`${config.SITE_ORIGIN}/myaccount`);
+      return reply.code(303).redirect(`${config.SITE_ORIGIN}${destination}`);
     } catch (error) {
       req.log.warn({ err: error }, "Google sign-in failed");
       return reply.code(303).redirect(`${config.SITE_ORIGIN}/auth?error=google_failed`);
@@ -490,9 +497,9 @@ export async function buildApp() {
   });
   app.get("/api/ads/:id", async (req) => {
     const adId = id.parse(req.params.id);
-    const result = await cached(`ad:${adId}`, 30000, async () => {
+    const result = await cached(`ad:public-v2:${adId}`, 30000, async () => {
       const [[ad], images, cities] = await Promise.all([
-        sql`select id,title,description,age,location,phone,contact_email,category_slug,created_at,(coalesce((select o.verified_at is not null from users o where o.id=ads.owner_id),false) or exists(select 1 from verifications v where v.user_id=ads.owner_id and v.status='approved')) as verified from ads where id=${adId} and status='published'`,
+        sql`select id,title,description,age,location,contact_email,category_slug,created_at,(coalesce((select o.verified_at is not null from users o where o.id=ads.owner_id),false) or exists(select 1 from verifications v where v.user_id=ads.owner_id and v.status='approved')) as verified from ads where id=${adId} and status='published'`,
         sql`select id,variants,width,height from media where ad_id=${adId} and status='ready' and purpose='ad' order by created_at,id`,
         sql`select c.* from placements p join cities c on c.id=p.city_id where p.ad_id=${adId}`,
       ]);
@@ -502,6 +509,47 @@ export async function buildApp() {
     });
     if (!result) throw fail(404, "Post not found");
     return result;
+  });
+  // Public post data never includes the phone. A deliberate reveal can be challenged
+  // after repeated requests; the number is never sent in cached page HTML.
+  app.post('/api/ads/:id/reveal-phone', { config: { rateLimit: { max: 30, timeWindow: '10 minutes' } } }, async (req) => {
+    const adId = id.parse(req.params.id);
+    const input = z.object({ captchaToken: z.string().max(4096).optional() }).parse(req.body || {});
+    const visitor = digest(clientIp(req));
+    const countKey = `phone:reveals:${visitor}`;
+    const passedKey = `phone:verified:${visitor}`;
+    const count = await redis.incr(countKey);
+    if (count === 1) await redis.expire(countKey, 600);
+    if (count > 3 && !(await redis.exists(passedKey))) {
+      if (!input.captchaToken) throw Object.assign(fail(403, 'Complete the security check to show more numbers.'), { publicCode: 'CHALLENGE_REQUIRED' });
+      await verifyCaptcha(input.captchaToken, req);
+      await redis.set(passedKey, '1', 'EX', 600);
+    }
+    const [post] = await sql`select phone from ads where id=${adId} and status='published'`;
+    if (!post) throw fail(404, 'Post not found');
+    return { phone: post.phone || '' };
+  });
+  app.get('/api/account/favorites', { preHandler: member }, async (req) => ({
+    posts: await sql`select a.id,a.title,left(a.description,240) as description,a.age,a.location,a.category_slug,a.created_at,f.created_at as saved_at,
+      (select c.name from placements p join cities c on c.id=p.city_id where p.ad_id=a.id and p.published order by c.id limit 1) as city_name,
+      (select c.href from placements p join cities c on c.id=p.city_id where p.ad_id=a.id and p.published order by c.id limit 1) as city_href,
+      (select m.variants from media m where m.ad_id=a.id and m.status='ready' and m.purpose='ad' order by m.created_at,m.id limit 1) as image
+      from post_favorites f join ads a on a.id=f.ad_id where f.user_id=${req.user.id} and a.status='published'
+      order by f.created_at desc limit 200`,
+  }));
+  app.get('/api/account/favorites/:id', { preHandler: member }, async (req) => ({
+    saved: Boolean((await sql`select 1 from post_favorites where user_id=${req.user.id} and ad_id=${id.parse(req.params.id)}`).length),
+  }));
+  app.put('/api/account/favorites/:id', { preHandler: member }, async (req) => {
+    const adId = id.parse(req.params.id);
+    const [post] = await sql`select id from ads where id=${adId} and status='published'`;
+    if (!post) throw fail(404, 'Post not found');
+    await sql`insert into post_favorites (user_id,ad_id) values (${req.user.id},${adId}) on conflict do nothing`;
+    return { saved: true };
+  });
+  app.delete('/api/account/favorites/:id', { preHandler: member }, async (req) => {
+    await sql`delete from post_favorites where user_id=${req.user.id} and ad_id=${id.parse(req.params.id)}`;
+    return { saved: false };
   });
   app.get("/api/account/ads", { preHandler: member }, async (req) => {
     const { page } = pagination.parse(req.query);
@@ -668,6 +716,7 @@ export async function buildApp() {
     return { ok: true };
   });
   adminManagement(app, { admin, fail });
+  viewsRoutes(app, { admin, fail });
   importRuleRoutes(app, { admin });
   securityCenter(app, { admin, fail });
   vpnRoutes(app, { admin, fail });

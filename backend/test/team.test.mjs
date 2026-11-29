@@ -9,6 +9,8 @@ test('manager permissions: listed routes only, everything else is administrator-
   assert.equal(managerMay(['bump'], 'POST', '/api/admin/ads/:id/:action', { action: 'bump' }), true);
   assert.equal(managerMay(['bump'], 'POST', '/api/admin/ads/:id/:action', { action: 'status' }), false);
   assert.equal(managerMay(['users'], 'POST', '/api/admin/users/:id/impersonate', {}), false, 'support sign-in stays admin-only');
+  assert.equal(managerMay(['views'], 'GET', '/api/admin/views', {}), true);
+  assert.equal(managerMay(['ads'], 'GET', '/api/admin/views', {}), false);
   assert.equal(managerMay(DEFAULT_PERMISSIONS, 'GET', '/api/admin/team', {}), false, 'team is admin-only');
   assert.equal(managerMay([], 'GET', '/api/admin/summary', {}), true);
   assert.equal(requiredPermissions('GET', '/api/admin/unknown'), null);

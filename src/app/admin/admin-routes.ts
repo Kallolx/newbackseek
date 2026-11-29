@@ -1,5 +1,6 @@
 export const adminRoutes = {
   Overview: '/admin',
+  Views: '/admin/views',
   Ads: '/admin/all-ads',
   Publish: '/admin/ad-publish',
   Import: '/admin/import',

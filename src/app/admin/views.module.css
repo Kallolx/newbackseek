@@ -1,0 +1,9 @@
+.statIcon { display: inline-flex; align-items: center; justify-content: center; width: 27px; height: 27px; border-radius: 8px; background: #e9efff; color: #3f65e6; }
+.heart { color: #ca3150; }
+.ranked { display: grid; gap: 13px; }
+.row { min-width: 0; }
+.rowHead { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-width: 0; }
+.rowHead > :first-child { min-width: 0; }
+.rowHead > :last-child { flex-shrink: 0; font-variant-numeric: tabular-nums; }
+.track { height: 5px; margin-top: 5px; border-radius: 8px; background: #e9edf6; overflow: hidden; }
+.track span { display: block; height: 100%; border-radius: inherit; background: #5979ed; }

@@ -35,4 +35,7 @@ export const config = z.object({
   REVALIDATE_SECRET: z.string().min(24).optional(),
   ADMIN_VPN_IP: z.union([z.ipv4(), z.literal('')]).optional(),
   CLOUDFLARE_ZONE_ID: z.string().regex(/^[a-f0-9]{32}$/).optional().or(z.literal('').transform(() => undefined)),
+  UMAMI_INTERNAL_URL: z.url().optional(),
+  UMAMI_WEBSITE_ID: z.uuid().optional().or(z.literal('').transform(() => undefined)),
+  UMAMI_API_KEY: z.string().optional(),
 }).transform((c) => ({ ...c, MANAGER_ORIGIN: c.MANAGER_ORIGIN || managerOrigin(c.ADMIN_ORIGIN) })).parse(process.env);

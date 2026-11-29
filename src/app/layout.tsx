@@ -43,6 +43,7 @@ export default async function Layout({ children }: Readonly<{ children: React.Re
     {children}
     <SiteFooter />
     <SiteToaster />
+    {process.env.UMAMI_WEBSITE_ID && <Script src="/stats/script.js" strategy="afterInteractive" data-website-id={process.env.UMAMI_WEBSITE_ID} data-host-url="https://backpagenew.com/stats" data-domains="backpagenew.com,www.backpagenew.com" data-exclude-search="true" data-exclude-hash="true" />}
     {/* Analytics (optional, set in Admin → SEO). Loaded after the page is ready so it never slows the first view. */}
     {settings.analytics.ga4 && <><Script src={`https://www.googletagmanager.com/gtag/js?id=${settings.analytics.ga4}`} strategy="lazyOnload" /><Script id="ga4" strategy="lazyOnload">{`window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('js',new Date());gtag('config','${settings.analytics.ga4}',{anonymize_ip:true});`}</Script></>}
     {settings.analytics.cloudflareBeacon && <Script src="https://static.cloudflareinsights.com/beacon.min.js" strategy="lazyOnload" data-cf-beacon={JSON.stringify({ token: settings.analytics.cloudflareBeacon })} />}

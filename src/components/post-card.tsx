@@ -23,7 +23,7 @@ export function PostCard({ title, label, description, details, href, thumbnail, 
 
   return (
     <li className={href ? 'post-card-clickable' : undefined}>
-      {href && <Link className="post-card-hitbox" href={href} prefetch={false} aria-label={'View ' + title} />}
+      {href && <Link className="post-card-hitbox" href={href} prefetch={false} aria-label={'View ' + title} data-umami-event={/^\/browse\//.test(href) ? 'post_card_click' : undefined} data-umami-event-post-id={/^\/browse\//.test(href) ? href.split('/').pop() : undefined} />}
       <div className="post-media">
         {verified ? <span className="verified-badge" title="This poster has been verified"><MdVerified aria-hidden="true" /> Verified</span> : <span className="verified-space" aria-hidden="true" />}
         <div className="post-thumbnail">{image}</div>

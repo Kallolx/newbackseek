@@ -8,7 +8,7 @@ import { adminRoutes } from './admin-routes';
 import styles from './mobile-navigation.module.css';
 const tabs=[['Overview','Home',FiGrid],['Ads','Ads',FiFileText],['Publish','Create',FiPlus],['Users','Users',FiUsers]] as const;
 const managerTabs=[['Overview','Home',FiGrid],['Ads','Ads',FiFileText],['Publish','Create',FiPlus],['Import','Import',FiFolder]] as const;
-const more=[['Import',FiFolder],['Post planner',FiCalendar],['SEO',FiTrendingUp],['Media',FiImage],['Reports',FiFlag],['Verification',FiShield],['Bump post',FiArrowUp],['Distribute post',FiMapPin],['System health',FiActivity],['Security',FiLock],['VPN',FiWifi],['Team',FiUserPlus]] as const;
+const more=[['Views',FiTrendingUp],['Import',FiFolder],['Post planner',FiCalendar],['SEO',FiTrendingUp],['Media',FiImage],['Reports',FiFlag],['Verification',FiShield],['Bump post',FiArrowUp],['Distribute post',FiMapPin],['System health',FiActivity],['Security',FiLock],['VPN',FiWifi],['Team',FiUserPlus]] as const;
 export function AdminMobileNavigation({onCreate,may,manager=false}:{onCreate:()=>void;may:(name:string)=>boolean;manager?:boolean}){
  const path=usePathname();const [opened,setOpened]=useState(false);
  const shownTabs=(manager?managerTabs:tabs).filter(([name])=>may(name)),shownMore=more.filter(([name])=>may(name)&&!(manager&&name==='Import'));
