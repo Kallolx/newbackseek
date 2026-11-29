@@ -8,7 +8,14 @@ const rank = (rows, limit = 20) => (Array.isArray(rows) ? rows : []).map(row => 
 export function viewsRoutes(app, { admin, fail }) {
   app.get('/api/admin/views', { preHandler: admin }, async req => {
     const { period } = z.object({ period: z.enum(Object.keys(periods)).default('7d') }).parse(req.query);
-    const favoriteLeaders = await sql`select a.id,a.title,count(*)::int as saves from post_favorites f join ads a on a.id=f.ad_id where a.status='published' group by a.id,a.title order by saves desc,a.id desc limit 20`;
+    const favoriteRows = await sql`with totals as (select ad_id,count(*)::int as saves from post_favorites group by ad_id)
+      select a.id,a.title,a.category_slug,t.saves,
+      (select c.href from placements p join cities c on c.id=p.city_id where p.ad_id=a.id and p.published order by c.id limit 1) as city_href,
+      (select m.variants from media m where m.ad_id=a.id and m.status='ready' and m.purpose='ad' order by m.created_at,m.id limit 1) as image
+      from totals t join ads a on a.id=t.ad_id where a.status='published' order by t.saves desc,a.id desc limit 20`;
+    const favoriteLeaders = favoriteRows.map(post => ({ id: String(post.id), title: post.title, saves: post.saves,
+      image: post.image?.card?.url || post.image?.thumb?.url || null,
+      href: post.city_href ? `${post.city_href}/${post.category_slug}/${post.id}` : null }));
     if (!config.UMAMI_WEBSITE_ID || !config.UMAMI_API_KEY || !config.UMAMI_INTERNAL_URL) return { configured: false, period, favoriteLeaders };
     const startAt = Date.now() - periods[period];
     const endAt = Date.now();
@@ -49,14 +56,21 @@ export function viewsRoutes(app, { admin, fail }) {
       if (match) byPost.set(match[1], (byPost.get(match[1]) || 0) + page.count);
     }
     const ids = [...byPost.keys()].sort((a, b) => byPost.get(b) - byPost.get(a)).slice(0, 20);
-    const posts = ids.length ? await sql`select id,title from ads where id in ${sql(ids)} and status='published'` : [];
-    const titles = new Map(posts.map(post => [String(post.id), post.title]));
+    const posts = ids.length ? await sql`select a.id,a.title,a.category_slug,
+      (select c.href from placements p join cities c on c.id=p.city_id where p.ad_id=a.id and p.published order by c.id limit 1) as city_href,
+      (select m.variants from media m where m.ad_id=a.id and m.status='ready' and m.purpose='ad' order by m.created_at,m.id limit 1) as image
+      from ads a where a.id in ${sql(ids)} and a.status='published'` : [];
+    const postById = new Map(posts.map(post => [String(post.id), post]));
     return {
       configured: true, period, active: Number(active.visitors || 0),
       stats: { pageviews: Number(stats.pageviews || 0), visitors: Number(stats.visitors || 0), visits: Number(stats.visits || 0), bounces: Number(stats.bounces || 0) },
       pages: pages.slice(0, 30), referrers: rank(referrers), devices: rank(devices), countries: rank(countries), events: rank(events),
       series: Array.isArray(series) ? series : [],
-      postViews: ids.map(id => ({ id, title: titles.get(id) || `Post #${id}`, views: byPost.get(id) })),
+      postViews: ids.filter(id => postById.has(id)).map(id => {
+        const post = postById.get(id);
+        return { id, title: post.title, views: byPost.get(id), image: post.image?.card?.url || post.image?.thumb?.url || null,
+          href: post.city_href ? `${post.city_href}/${post.category_slug}/${post.id}` : null };
+      }),
       favoriteLeaders,
     };
   });
