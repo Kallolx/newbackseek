@@ -18,6 +18,7 @@ const routes = {
   'GET /api/admin/summary': ANY,
   'GET /api/admin/health/system': ['overview', 'health'],
   'GET /api/admin/views': ['views'],
+  'GET /api/admin/views/active': ['views'],
   'GET /api/admin/ads/:id': ['ads', 'publish', 'bump', 'distribute'],
   'POST /api/admin/ads': ['publish'],
   'PATCH /api/admin/ads/:id': ['ads', 'publish'],

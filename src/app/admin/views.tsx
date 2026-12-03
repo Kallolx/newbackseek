@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { AreaChart } from '@mantine/charts';
 import { Button, Group, Paper, SegmentedControl, SimpleGrid, Skeleton, Stack, Text, Title } from '@mantine/core';
 import { FiActivity, FiRefreshCw, FiHeart, FiEye, FiUsers, FiImage, FiExternalLink } from 'react-icons/fi';
 import { adminApi } from './live-api';
@@ -9,7 +10,7 @@ import styles from './views.module.css';
 
 type Ranked = { name: string; count: number };
 type PopularPost = { id: string; title: string; image: string | null; href: string | null; views?: number; saves?: number };
-type ViewData = { configured: boolean; active?: number; stats?: { pageviews: number; visitors: number; visits: number; bounces: number }; pages?: Ranked[]; referrers?: Ranked[]; devices?: Ranked[]; countries?: Ranked[]; events?: Ranked[]; postViews?: PopularPost[]; favoriteLeaders: PopularPost[] };
+type ViewData = { configured: boolean; active?: number; stats?: { pageviews: number; visitors: number; visits: number; bounces: number }; series?: { time: string; views: number }[]; pages?: Ranked[]; referrers?: Ranked[]; devices?: Ranked[]; countries?: Ranked[]; events?: Ranked[]; postViews?: PopularPost[]; favoriteLeaders: PopularPost[] };
 const number = (value: number | undefined) => (value || 0).toLocaleString();
 const regionNames = new Intl.DisplayNames(['en'], { type: 'region' });
 const actionNames: Record<string, string> = {
@@ -37,11 +38,17 @@ function countryLabel(code: string) {
   if (!/^[A-Z]{2}$/.test(upper) || upper === 'ZZ') return { flag: '🌐', label: 'Unknown country' };
   return { flag: String.fromCodePoint(...[...upper].map(letter => letter.charCodeAt(0) + 127397)), label: regionNames.of(upper) || upper };
 }
+function trendLabel(time: string, period: string) {
+  const parsed = new Date(time.includes('T') ? time : `${time.replace(' ', 'T')}Z`);
+  if (Number.isNaN(parsed.getTime())) return time;
+  return period === '24h'
+    ? parsed.toLocaleTimeString('en', { hour: 'numeric', minute: '2-digit' })
+    : parsed.toLocaleDateString('en', { month: 'short', day: 'numeric' });
+}
 
 function RankedList({ rows, empty, kind }: { rows: Ranked[]; empty: string; kind: 'pages' | 'actions' | 'referrers' | 'devices' | 'countries' }) {
   const visible = kind === 'actions' ? rows.filter(row => row.name !== 'deployment_check') : rows;
   if (!visible.length) return <Text size="sm" c="dimmed">{empty}</Text>;
-  const highest = Math.max(1, visible[0].count);
   return <div className={styles.ranked}>{visible.map((row, index) => {
     const country = kind === 'countries' ? countryLabel(row.name) : null;
     const label = kind === 'actions' ? actionNames[row.name] || readable(row.name) : kind === 'pages' ? pageName(row.name) : kind === 'countries' ? country?.label : kind === 'devices' ? readable(row.name) : row.name || 'Direct visit';
@@ -49,7 +56,7 @@ function RankedList({ rows, empty, kind }: { rows: Ranked[]; empty: string; kind
       {country && <span className={styles.flag} aria-hidden="true">{country.flag}</span>}
       <div className={styles.rowTitle}><Text size="sm" fw={600} lineClamp={1} title={label}>{label}</Text></div>
       <Text size="sm" fw={700}>{number(row.count)}</Text>
-    </div><div className={styles.track}><span style={{ width: `${Math.max(3, row.count / highest * 100)}%` }} /></div></div>;
+    </div></div>;
   })}</div>;
 }
 
@@ -92,7 +99,7 @@ export function ViewsCenter() {
       {!data.configured && <Paper withBorder p="lg" radius="md"><Title order={3} size="h4">Connect Views</Title><Text size="sm" c="dimmed" mt="xs">Analytics will appear after the website ID and private API key are saved on the VPS. Saved posts below are already tracked.</Text></Paper>}
       {data.configured && <><SimpleGrid cols={{ base: 2, md: 4 }}>
         {[[<FiActivity key="live" />, 'On the site now', data.active], [<FiEye key="views" />, 'Pages opened', data.stats?.pageviews], [<FiUsers key="visitors" />, 'Visitors', data.stats?.visitors], [<FiRefreshCw key="visits" />, 'Visits', data.stats?.visits]].map(([icon, title, value]) => <Paper key={String(title)} withBorder p="md" radius="md"><Group gap="xs"><span className={styles.statIcon}>{icon}</span><Text size="sm" c="dimmed">{title}</Text></Group><Title order={2} mt={6}>{number(value as number)}</Title></Paper>)}
-      </SimpleGrid><SimpleGrid cols={{ base: 1, lg: 2 }}>
+      </SimpleGrid><Paper withBorder p="md" radius="md"><Title order={3} size="h4" mb="xs">Page views over time</Title><Text size="xs" c="dimmed" mb="md">Public site visits across the selected dates</Text>{data.series?.length ? <AreaChart h={230} data={data.series.map(point => ({ label: trendLabel(point.time, period), views: point.views }))} dataKey="label" series={[{ name: 'views', color: 'indigo.6' }]} withDots={false} withLegend={false} /> : <Text size="sm" c="dimmed">The trend will appear when page visits are recorded.</Text>}</Paper><SimpleGrid cols={{ base: 1, lg: 2 }}>
         <Paper withBorder p="md" radius="md"><Title order={3} size="h4" mb="md">Most visited pages</Title><RankedList kind="pages" rows={data.pages?.slice(0, 15) || []} empty="Page visits will appear here." /></Paper>
         <Paper withBorder p="md" radius="md"><Title order={3} size="h4" mb="md">Most viewed posts</Title><PostCards posts={data.postViews || []} metric="views" empty="Post views will appear here." /></Paper>
       </SimpleGrid><SimpleGrid cols={{ base: 1, md: 2, xl: 4 }}>

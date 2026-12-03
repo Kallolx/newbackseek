@@ -4,8 +4,27 @@ import { config } from './config.mjs';
 
 const periods = { '24h': 86400000, '7d': 604800000, '30d': 2592000000, '90d': 7776000000 };
 const rank = (rows, limit = 20) => (Array.isArray(rows) ? rows : []).map(row => ({ name: String(row.x ?? row.name ?? row.path ?? ''), count: Number(row.y ?? row.views ?? row.count ?? 0) })).filter(row => row.name && Number.isFinite(row.count)).sort((a, b) => b.count - a.count).slice(0, limit);
+const metric = value => Number(typeof value === 'object' && value !== null ? value.value || 0 : value || 0);
 
 export function viewsRoutes(app, { admin, fail }) {
+  app.get('/api/admin/views/active', { preHandler: admin }, async req => {
+    if (!config.UMAMI_WEBSITE_ID || !config.UMAMI_API_KEY || !config.UMAMI_INTERNAL_URL) return { active: null };
+    try {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 4000);
+      try {
+        const response = await fetch(`${config.UMAMI_INTERNAL_URL}/api/websites/${encodeURIComponent(config.UMAMI_WEBSITE_ID)}/active`, {
+          headers: { Authorization: `Bearer ${config.UMAMI_API_KEY}` }, signal: controller.signal,
+        });
+        if (!response.ok) throw new Error(`Analytics responded ${response.status}`);
+        const result = await response.json();
+        return { active: Number(result.visitors || 0) };
+      } finally { clearTimeout(timeout); }
+    } catch (error) {
+      req.log.warn({ err: error }, 'Live visitor count unavailable');
+      return { active: null };
+    }
+  });
   app.get('/api/admin/views', { preHandler: admin }, async req => {
     const { period } = z.object({ period: z.enum(Object.keys(periods)).default('7d') }).parse(req.query);
     const favoriteRows = await sql`with totals as (select ad_id,count(*)::int as saves from post_favorites group by ad_id)
@@ -36,7 +55,7 @@ export function viewsRoutes(app, { admin, fail }) {
       [active, stats, paths] = await Promise.all([
         get(`/websites/${website}/active`),
         get(`/websites/${website}/stats?${range}`),
-        get(`/websites/${website}/metrics?${range}&type=path&limit=2000`),
+        get(`/websites/${website}/metrics?${range}&type=url&limit=2000`),
       ]);
     } catch (error) {
       req.log.warn({ err: error }, 'Views analytics unavailable');
@@ -63,9 +82,11 @@ export function viewsRoutes(app, { admin, fail }) {
     const postById = new Map(posts.map(post => [String(post.id), post]));
     return {
       configured: true, period, active: Number(active.visitors || 0),
-      stats: { pageviews: Number(stats.pageviews || 0), visitors: Number(stats.visitors || 0), visits: Number(stats.visits || 0), bounces: Number(stats.bounces || 0) },
+      stats: { pageviews: metric(stats.pageviews), visitors: metric(stats.visitors), visits: metric(stats.visits), bounces: metric(stats.bounces) },
       pages: pages.slice(0, 30), referrers: rank(referrers), devices: rank(devices), countries: rank(countries), events: rank(events),
-      series: Array.isArray(series) ? series : [],
+      series: (Array.isArray(series?.pageviews) ? series.pageviews : Array.isArray(series) ? series : [])
+        .map(point => ({ time: String(point.x || ''), views: Number(point.y || 0) }))
+        .filter(point => point.time && Number.isFinite(point.views)),
       postViews: ids.filter(id => postById.has(id)).map(id => {
         const post = postById.get(id);
         return { id, title: post.title, views: byPost.get(id), image: post.image?.card?.url || post.image?.thumb?.url || null,
