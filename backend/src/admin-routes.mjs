@@ -25,14 +25,34 @@ export function adminManagement(app, { admin, fail }) {
  app.get('/api/admin/summary', {preHandler:admin}, async()=>{
   const [counts]=await sql`select
    (select count(*)::int from users where status!='deleted' and role='member') as users,
+   (select count(*)::int from users where status='active' and role='member') as active_users,
+   (select count(*)::int from users where status='suspended' and role='member') as suspended_users,
+   (select count(*)::int from users where status!='deleted' and role='member' and email_verified_at is not null) as verified_users,
+   (select count(*)::int from users where status!='deleted' and role='member' and created_at>=now()-interval '7 days') as new_users_7d,
+   (select count(*)::int from users where status!='deleted' and role='member' and created_at>=current_date) as new_users_today,
    (select count(*)::int from ads where status!='deleted') as ads,
    (select count(*)::int from ads where status='published') as published,
    (select count(*)::int from ads where status='pending') as pending,
+   (select count(*)::int from ads where status='paused') as paused,
+   (select count(*)::int from ads where status!='deleted' and created_at>=now()-interval '7 days') as new_ads_7d,
+   (select count(*)::int from ads where status!='deleted' and created_at>=current_date) as new_ads_today,
+   (select count(*)::int from placements where published) as placements,
    (select count(*)::int from media) as media,
    (select count(*)::int from reports where status='open') as reports,
    (select count(*)::int from verifications where status='pending') as verifications`;
-  const daily=await sql`select day::date::text as day,(select count(*)::int from ads where created_at>=day and created_at<day+interval '1 day') as ads,(select count(*)::int from users where created_at>=day and created_at<day+interval '1 day') as users from generate_series(current_date-6,current_date,interval '1 day') day`;
-  return {counts,daily};
+  const [daily,recentAds,recentUsers]=await Promise.all([
+   sql`select day::date::text as day,(select count(*)::int from ads where status!='deleted' and created_at>=day and created_at<day+interval '1 day') as ads,(select count(*)::int from users where status!='deleted' and role='member' and created_at>=day and created_at<day+interval '1 day') as users from generate_series(current_date-13,current_date,interval '1 day') day`,
+   sql`select a.id,a.title,a.status,a.category_slug,a.created_at,u.username as owner,
+     (select c.href from placements p join cities c on c.id=p.city_id where p.ad_id=a.id order by p.ranked_at desc,c.id limit 1) as target,
+     (select count(*)::int from placements p where p.ad_id=a.id) as destination_count,
+     (select coalesce(m.variants->'card'->>'url',m.variants->'thumb'->>'url') from media m where m.ad_id=a.id and m.status='ready' and m.purpose='ad' order by m.created_at,m.id limit 1) as image
+     from ads a join users u on u.id=a.owner_id where a.status!='deleted' order by a.created_at desc limit 8`,
+   sql`select u.id,u.username,u.email,u.status,u.created_at,(u.email_verified_at is not null) as email_verified,
+     (u.verified_at is not null or exists(select 1 from verifications v where v.user_id=u.id and v.status='approved')) as verified,
+     (select count(*)::int from ads a where a.owner_id=u.id and a.status!='deleted') as ad_count
+     from users u where u.status!='deleted' and u.role='member' order by u.created_at desc limit 8`,
+  ]);
+  return {counts,daily,recentAds,recentUsers};
  });
  app.get('/api/admin/:collection',{preHandler:admin},async(req)=>{
   const collection=z.enum(['users','ads','media','reports','verifications']).parse(req.params.collection);
