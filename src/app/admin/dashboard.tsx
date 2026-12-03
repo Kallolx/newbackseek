@@ -4,8 +4,8 @@ import { usePathname,useRouter } from 'next/navigation';
 import { useEffect,useState } from 'react';
 import { useDebouncedValue } from '@mantine/hooks';
 import { AreaChart } from '@mantine/charts';
-import { ActionIcon,AppShell,Avatar,Badge,Box,Breadcrumbs,Burger,Button,Group,Menu,Modal,NavLink,Paper,ScrollArea,SegmentedControl,Select,SimpleGrid,Skeleton,Stack,Text,TextInput,Title } from '@mantine/core';
-import { FiTrendingUp,FiCalendar,FiUserPlus,FiWifi,FiLock,FiActivity,FiArrowUp,FiCheck,FiChevronRight,FiEdit2,FiExternalLink,FiFileText,FiFlag,FiFolder,FiGrid,FiImage,FiLogOut,FiMapPin,FiMoreHorizontal,FiPause,FiPlay,FiPlus,FiRefreshCw,FiSearch,FiShield,FiTrash2,FiUsers,FiX } from 'react-icons/fi';
+import { ActionIcon,AppShell,Badge,Box,Breadcrumbs,Burger,Button,Group,Menu,Modal,NavLink,Paper,ScrollArea,SegmentedControl,Select,SimpleGrid,Skeleton,Stack,Text,TextInput,Title } from '@mantine/core';
+import { FiTrendingUp,FiCalendar,FiUserPlus,FiWifi,FiLock,FiActivity,FiArrowUp,FiCheck,FiChevronRight,FiEdit2,FiExternalLink,FiFileText,FiFlag,FiFolder,FiGrid,FiImage,FiMapPin,FiMoreHorizontal,FiPause,FiPlay,FiPlus,FiSearch,FiShield,FiTrash2,FiUsers,FiX } from 'react-icons/fi';
 import { adminRoutes } from './admin-routes';
 import { adStatuses,statusColor,type Ad,type AdStatus,type CategoryGroup,type LocationCountry } from './admin-data';
 import { adminApi,useAdminResource } from './live-api';
@@ -93,8 +93,6 @@ export function AdminDashboard({locations,categories}:{locations:LocationCountry
     <Group wrap="nowrap"><Burger opened={opened} onClick={()=>setOpened(!opened)} hiddenFrom="md" size="sm" aria-label="Toggle navigation"/><Link href="/admin"><img className={styles.logo} src="/brand/backpage-new-logo.png" alt="BackpageNew" width={150} height={50}/></Link><Breadcrumbs visibleFrom="sm" separator={<FiChevronRight size={13}/>}><Text size="sm" c="dimmed">{manager?'Manager portal':'Administration'}</Text><Text size="sm" fw={600}>{label(screen)}</Text></Breadcrumbs></Group>
     <Group gap="xs" wrap="nowrap">
       {may('Views') && <LiveVisitorPill />}
-      <ActionIcon variant="subtle" aria-label="Refresh live data" onClick={reload} loading={list.loading}><FiRefreshCw/></ActionIcon>
-      <Menu><Menu.Target><ActionIcon aria-label={manager?'Manager account':'Administrator account'} variant="subtle" size="lg"><Avatar size="sm" radius="xl">{(account?.display_name||account?.username||'').slice(0,2).toUpperCase()||'··'}</Avatar></ActionIcon></Menu.Target><Menu.Dropdown><Menu.Label>{account?.display_name||account?.username||''}{account?` · ${manager?'Manager':'Administrator'}`:''}</Menu.Label><Menu.Item component="a" href="https://backpagenew.com" leftSection={<FiExternalLink/>}>Public site</Menu.Item><Menu.Item color="red" leftSection={<FiLogOut/>} onClick={()=>void action(async()=>{await adminApi('/auth/logout',{method:'POST'});window.location.replace('/login');},'Logged out.')}>Log out</Menu.Item></Menu.Dropdown></Menu>
     </Group>
   </Group></AppShell.Header>
   <AppShell.Navbar p="sm" className={styles.sidebar}><AppShell.Section grow component={ScrollArea}>{!account?[0,1,2,3,4,5].map(i=><Skeleton key={i} height={30} mb={8} radius="sm"/>):menu.map(([name,Icon])=><NavLink key={name} label={label(name)} component={Link} href={adminRoutes[name]} active={screen===name} leftSection={<Icon size={17}/>} onClick={()=>{setOpened(false);if(name==='Publish'){setSource(undefined);setActiveImportId(null);}}}/>)}</AppShell.Section></AppShell.Navbar>

@@ -52,16 +52,16 @@ export function viewsRoutes(app, { admin, fail }) {
     }
     let active, stats, paths, referrers, devices, countries, events, series;
     try {
-      [active, stats, paths] = await Promise.all([
+      [active, stats] = await Promise.all([
         get(`/websites/${website}/active`),
         get(`/websites/${website}/stats?${range}`),
-        get(`/websites/${website}/metrics?${range}&type=url&limit=2000`),
       ]);
     } catch (error) {
       req.log.warn({ err: error }, 'Views analytics unavailable');
       throw fail(503, 'Views are temporarily unavailable. Check the analytics service.');
     }
-    [referrers, devices, countries, events, series] = await Promise.all([
+    [paths, referrers, devices, countries, events, series] = await Promise.all([
+      get(`/websites/${website}/metrics?${range}&type=path&limit=500`),
       get(`/websites/${website}/metrics?${range}&type=referrer&limit=20`),
       get(`/websites/${website}/metrics?${range}&type=device&limit=10`),
       get(`/websites/${website}/metrics?${range}&type=country&limit=20`),

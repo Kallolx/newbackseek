@@ -1,13 +1,14 @@
 'use client';
 import Link from 'next/link';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Accordion, ActionIcon, Alert, Badge, Button, Checkbox, Group, Menu, Modal, Pagination, Paper, Select, SimpleGrid, Skeleton, Stack, Text, TextInput, Title, UnstyledButton } from '@mantine/core';
+import { Accordion, ActionIcon, Alert, Badge, Button, Checkbox, Group, Menu, Modal, Paper, Select, SimpleGrid, Skeleton, Stack, Text, TextInput, Title, UnstyledButton } from '@mantine/core';
 import { BarChart } from '@mantine/charts';
 import { FiAlertTriangle, FiCheckCircle, FiCloud, FiCopy, FiCpu, FiExternalLink, FiImage, FiLock, FiMoreVertical, FiRefreshCw, FiRotateCw, FiSearch, FiSettings, FiTrash2, FiX, FiXCircle } from 'react-icons/fi';
 import { adminRoutes } from './admin-routes';
 import { adminApi, useAdminResource } from './live-api';
 import { toast } from '../../components/toast';
 import { EmptyState } from '../../components/page-state';
+import { PostPagination } from '../../components/post-pagination';
 import styles from './media-center.module.css';
 
 type Check = { ok: boolean; ms: number; error?: string };
@@ -232,7 +233,7 @@ export function MediaCenter({ canViewAds }: { canViewAds: boolean }) {
         </ul>
         : <EmptyState compact kind="search" title={filtered ? 'No pictures match' : 'No pictures yet'} description={filtered ? 'Try another search or filter.' : 'Pictures appear here once members add them to ads.'} action={filtered ? 'Clear filters' : undefined} onAction={() => { setQuery(''); change(() => { setStatus(''); setPlacement('in_ad'); }); }} />}
 
-      {list.data && list.data.total > PAGE_SIZE && <Group justify="center" mt="md"><Pagination size="sm" total={Math.ceil(list.data.total / PAGE_SIZE)} value={page} onChange={value => { setPage(value); setSelected(new Set()); }} siblings={1} boundaries={1} /></Group>}
+      {list.data && list.data.total > PAGE_SIZE && <PostPagination page={page} total={Math.ceil(list.data.total / PAGE_SIZE)} onChange={value => { setPage(value); setSelected(new Set()); window.scrollTo({ top: 0, behavior: 'smooth' }); }} />}
     </Paper>
 
     <Modal opened={Boolean(confirm)} onClose={() => setConfirm(null)} centered title={confirm?.kind === 'retry' ? 'Process again?' : `Delete ${confirm?.ids.length === 1 ? 'this picture' : `${confirm?.ids.length} pictures`}?`}>
