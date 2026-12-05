@@ -20,7 +20,6 @@ export const serviceGroups = [
       { name: "Body Rubs", slug: "bodyrubs" },
       { name: "Strippers and Strip Clubs", slug: "strippers-and-strip-clubs" },
       { name: "Dom and Fetish", slug: "dom-and-fetish" },
-      { name: "Female Escorts", slug: "female-escorts" },
       { name: "TS / Transgender", slug: "ts" },
       { name: "Male Escorts", slug: "male-escorts" },
       { name: "Phone and Websites", slug: "phone-websites" },
