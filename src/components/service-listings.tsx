@@ -51,7 +51,7 @@ export function ServiceListings({ city, service, groups, dating, initial, headin
   const locked = dating && !accepted;
 
   useEffect(() => {
-    try { setAccepted(sessionStorage.getItem('bpn-adult-confirmed') === 'yes'); } catch {}
+    try { setAccepted(sessionStorage.getItem('bpn-adult-21-confirmed') === 'yes'); } catch {}
     setAgeReady(true);
   }, []);
 
@@ -93,18 +93,33 @@ export function ServiceListings({ city, service, groups, dating, initial, headin
     <>
       <h1 className="sr-only">{heading ?? `${service.name} in ${city.name}`}</h1>
       {ageReady && locked && (
-        <dialog ref={dialog} className="dating-warning" aria-labelledby="dating-warning-title"
+        <dialog ref={dialog} className="dating-warning" aria-labelledby="dating-warning-title" aria-describedby="dating-warning-description"
           onCancel={(event) => { event.preventDefault(); router.push(city.href); }}>
-          <h2 id="dating-warning-title">Adults 18+ only</h2>
-          <p>These listings may contain mature content. Continue only if you are 18 or older.</p>
-          <p className="dating-notice">Illegal activity is prohibited.</p>
-          <button type="button" onClick={() => { try { sessionStorage.setItem('bpn-adult-confirmed', 'yes'); } catch {} document.documentElement.dataset.adult = 'yes'; dialog.current?.close(); setAccepted(true); }}>
-            I am 18 or older
+          <span className="dating-age-badge" aria-hidden="true">21+</span>
+          <h2 id="dating-warning-title">Adults 21+ only</h2>
+          <p id="dating-warning-description">You are entering an age-restricted section. Listings may include adult themes, mature language and photos that are not suitable for everyone.</p>
+          <div className="dating-notice">
+            <strong>Please read before continuing</strong>
+            <ul>
+              <li>You must be at least 21 and legally permitted to view this content where you are.</li>
+              <li>Minors, trafficking, coercion, exploitation and illegal services are strictly prohibited.</li>
+              <li>Listings are posted by members. Stay alert to scams, never send advance payments, and report suspicious or harmful content.</li>
+            </ul>
+          </div>
+          <nav className="dating-policy-links" aria-label="Content rules and help">
+            <Link href="/guidelines">Community Guidelines</Link>
+            <Link href="/terms">Terms of Service</Link>
+            <Link href="/privacy">Privacy Policy</Link>
+            <Link href="/contact">Report a concern</Link>
+          </nav>
+          <p className="dating-confirmation">By continuing, you confirm you are 21 or older and agree to follow our Terms and Community Guidelines.</p>
+          <button type="button" onClick={() => { try { sessionStorage.setItem('bpn-adult-21-confirmed', 'yes'); } catch {} document.documentElement.dataset.adult = 'yes'; dialog.current?.close(); setAccepted(true); }}>
+            I am 21 or older — Continue
           </button>
-          <Link href={city.href}>Exit to categories</Link>
+          <Link className="dating-exit" href={city.href}>Leave this section</Link>
         </dialog>
       )}
-      {/* Adult listings are in the page but stay hidden (CSS) until the visitor has confirmed 18+.
+      {/* Adult listings are in the page but stay hidden (CSS) until the visitor has confirmed 21+.
           A tiny script in <head> marks returning visitors before the first paint. */}
       {!(ageReady && locked) && (
         <section className={dating ? 'listings adult-gated' : 'listings'} aria-label="Posts">
