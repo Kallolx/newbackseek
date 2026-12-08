@@ -250,7 +250,13 @@ html[data-member="yes"] .header-member-nav .nav-out { display: none; }
 .favorite-button svg { width: 15px; height: 15px; color: #c8203f; }
 .favorite-button[aria-pressed="true"] { color: #c8203f; }
 .favorite-remove { position: relative; z-index: 2; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border: 1px solid #e9b7bf; border-radius: 8px; background: #fff4f5; color: #b91c30; cursor: pointer; }
-.phone-reveal { border: 1px solid #b8c5d8; border-radius: 7px; padding: 3px 9px; background: #f4f7fc; color: #152f59; font: inherit; font-weight: 600; cursor: pointer; }
+.phone-hidden { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.phone-hidden-dots { padding: 0; color: #171717; font-size: 10px; letter-spacing: 2px; line-height: 1; white-space: nowrap; }
+.phone-reveal { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 112px; min-height: 29px; border: 1px solid #b8c5d8; border-radius: 7px; padding: 3px 9px; background: #f4f7fc; color: #152f59; font: inherit; font-weight: 600; cursor: pointer; }
+.phone-reveal svg { width: 15px; height: 15px; }
+.phone-reveal-spinner { display: inline-block; width: 15px; height: 15px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; vertical-align: middle; animation: phone-reveal-spin .75s linear infinite; }
+@keyframes phone-reveal-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .phone-reveal-spinner { animation-duration: 1.5s; } }
 .phone-reveal:disabled { opacity: .65; cursor: wait; }
 .phone-challenge { margin: 12px 0; padding: 12px; border: 1px solid #c8d3e3; border-radius: 9px; }
 .phone-challenge p { margin: 0 0 8px; font-size: 13px; }
