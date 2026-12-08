@@ -250,9 +250,9 @@ html[data-member="yes"] .header-member-nav .nav-out { display: none; }
 .favorite-button svg { width: 15px; height: 15px; color: #c8203f; }
 .favorite-button[aria-pressed="true"] { color: #c8203f; }
 .favorite-remove { position: relative; z-index: 2; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border: 1px solid #e9b7bf; border-radius: 8px; background: #fff4f5; color: #b91c30; cursor: pointer; }
-.phone-hidden { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.phone-hidden { display: inline-flex; align-items: center; gap: 8px; height: 1lh; vertical-align: top; }
 .phone-hidden-dots { padding: 0; color: #171717; font-size: 10px; letter-spacing: 2px; line-height: 1; white-space: nowrap; }
-.phone-reveal { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 112px; min-height: 29px; border: 1px solid #b8c5d8; border-radius: 7px; padding: 3px 9px; background: #f4f7fc; color: #152f59; font: inherit; font-weight: 600; cursor: pointer; }
+.phone-reveal { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; gap: 4px; min-width: 100px; height: 22px; border: 1px solid #b8c5d8; border-radius: 5px; padding: 0 6px; background: #f4f7fc; color: #152f59; font: inherit; font-size: 12px; line-height: 1; font-weight: 600; cursor: pointer; }
 .phone-reveal svg { width: 15px; height: 15px; }
 .phone-reveal-spinner { display: inline-block; width: 15px; height: 15px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; vertical-align: middle; animation: phone-reveal-spin .75s linear infinite; }
 @keyframes phone-reveal-spin { to { transform: rotate(360deg); } }
@@ -274,7 +274,7 @@ html[data-member="yes"] .header-member-nav .nav-out { display: none; }
 .post-thumbnails button { flex: 0 1 52px; min-width: 0; aspect-ratio: 1; padding: 0; border: 1px solid #ccd3de; border-radius: 5px; background: #e3eaf5; cursor: pointer; }
 .post-thumbnails button[aria-pressed="true"] { outline: 2px solid #398de0; }
 .post-facts { padding-left: 14px; border-left: 1px solid #aaa; font-size: 14px; line-height: 1.45; }
-.post-facts div { display: flex; gap: 5px; margin-block: 3px; }
+.post-facts div { display: flex; align-items: flex-start; gap: 5px; margin-block: 3px; }
 .post-facts dt::after { content: ':'; }
 .post-facts dd { margin:0;font-weight:600;min-width:0;overflow-wrap:anywhere; }
 .post-facts dt { flex-shrink:0; }
