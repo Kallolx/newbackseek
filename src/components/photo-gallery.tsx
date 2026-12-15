@@ -139,6 +139,14 @@ export function PhotoGallery({ photos, title, allowFullscreen = true }: { photos
     onTouchEnd: (event: TouchEvent) => { const start = touchStart.current; touchStart.current = null; const end = event.changedTouches[0]?.clientX; if (start == null || end == null || count < 2) return; const distance = end - start; if (Math.abs(distance) > 40) move(distance < 0 ? 1 : -1); },
   };
   const arrows = (previous: string, next: string) => count > 1 && <><button className={previous} type="button" aria-label="Previous photo" onClick={event => { event.stopPropagation(); move(-1); }}><FiChevronLeft /></button><button className={next} type="button" aria-label="Next photo" onClick={event => { event.stopPropagation(); move(1); }}><FiChevronRight /></button></>;
+  // Keep every full-size URL in the server-rendered HTML. Inactive slides use
+  // native lazy loading so discovery doesn't require downloading the whole gallery.
+  const slides = photos.map((photo, item) => <img key={photo.src}
+    ref={element => { if (element?.complete && element.naturalWidth) markLoaded(photo.src); }}
+    onLoad={() => markLoaded(photo.src)} className={styles.image} hidden={item !== index}
+    data-waiting={item === index && waiting || undefined} src={photo.src}
+    alt={`${title} — picture ${item + 1}`} decoding="async"
+    loading={item === index ? 'eager' : 'lazy'} fetchPriority={item === index ? (index === 0 ? 'high' : 'auto') : 'low'} />);
 
   return <section ref={gallery} className={styles.gallery} aria-label="Ad pictures" onMouseMove={() => { lastActivity.current = Date.now(); }} onFocusCapture={() => setFocused(true)} onBlurCapture={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) { setFocused(false); lastActivity.current = Date.now(); } }}>
     <div className={styles.frame} {...swipe}>
@@ -146,8 +154,8 @@ export function PhotoGallery({ photos, title, allowFullscreen = true }: { photos
       {waiting && <img className={styles.placeholder} data-sharp={current.preview ? true : undefined} src={current.preview || current.thumbnail || current.src} alt="" aria-hidden="true" fetchPriority={index === 0 ? 'high' : 'auto'} onLoad={() => setPreviewShown(current.src)} ref={element => { if (element?.complete && element.naturalWidth) setPreviewShown(current.src); }} />}
       {waiting && !current.preview && <span className={styles.spinner} role="status" aria-label="Loading picture" />}
       {allowFullscreen ? <button className={styles.open} type="button" aria-label={`Open picture ${index + 1} full screen`} onClick={() => setViewerOpen(true)}>
-        <img key={current.src} ref={element => { if (element?.complete && element.naturalWidth) markLoaded(current.src); }} onLoad={() => markLoaded(current.src)} className={styles.image} data-waiting={waiting || undefined} src={current.src} alt={`${title} — picture ${index + 1}`} decoding="async" loading="eager" fetchPriority={index === 0 ? 'high' : 'auto'} />
-      </button> : <div className={`${styles.open} ${styles.staticFrame}`}><img key={current.src} ref={element => { if (element?.complete && element.naturalWidth) markLoaded(current.src); }} onLoad={() => markLoaded(current.src)} className={styles.image} data-waiting={waiting || undefined} src={current.src} alt={`${title} — picture ${index + 1}`} decoding="async" loading="eager" /></div>}
+        {slides}
+      </button> : <div className={`${styles.open} ${styles.staticFrame}`}>{slides}</div>}
       <span className={styles.count} aria-live="polite">{index + 1} / {count}</span>
       {allowFullscreen && <span className={styles.expand} aria-hidden="true"><FiMaximize2 /></span>}
       {arrows(styles.previous, styles.next)}

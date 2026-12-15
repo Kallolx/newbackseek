@@ -191,8 +191,9 @@ export async function sitemapAds(page) {
   const { settings } = await loadSeo();
   return remember('ads:' + page + ':' + settings.indexing.imagesInSitemap + ':' + settings.indexing.adMaxAgeDays, 300000, async () => {
     const maxAge = settings.indexing.adMaxAgeDays;
+    // Include the whole gallery, up to Google's 1,000-images-per-page sitemap limit.
     const rows = await sql`select a.id,a.category_slug,a.updated_at,c.href,
-        ${settings.indexing.imagesInSitemap ? sql`coalesce((select json_agg(m.variants->'full'->>'url') from (select variants from media where ad_id=a.id and status='ready' and purpose='ad' order by created_at,id limit 3) m),'[]')` : sql`'[]'::json`} as images
+        ${settings.indexing.imagesInSitemap ? sql`coalesce((select json_agg(coalesce(m.variants->'full'->>'url',m.variants->'card'->>'url')) from (select variants from media where ad_id=a.id and status='ready' and purpose='ad' order by created_at,id limit 1000) m),'[]')` : sql`'[]'::json`} as images
       from ads a join cities c on c.id=(select min(city_id) from placements where ad_id=a.id)
       where a.status='published' and (${maxAge}=0 or a.created_at > now() - (${maxAge} || ' days')::interval)
       order by a.id limit ${PAGE} offset ${(page - 1) * PAGE}`;

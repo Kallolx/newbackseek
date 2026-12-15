@@ -34,6 +34,10 @@ test('SEO: robots.txt, sitemaps, canonical address, settings, overrides, redirec
   // Ad "one" is in both cities (B was added first on purpose): the lowest city id decides the main address.
   await sql`insert into placements(ad_id,city_id) values(${one},${cityB.id}),(${one},${cityA.id}),(${paused},${cityA.id}),(${solo},${cityB.id})`;
   await sql`insert into media(owner_id,ad_id,object_key,expected_bytes,content_type,purpose,status,variants) values(${admin.id},${one},'test/seo-pic',1,'image/webp','ad','ready',${sql.json({ full: { url: 'https://media.example.com/full.webp' }, card: { url: 'https://media.example.com/card.webp' } })})`;
+  for (let index = 2; index <= 6; index++) {
+    const variants = index === 6 ? { card: { url: 'https://media.example.com/card-6.webp' } } : { full: { url: `https://media.example.com/full-${index}.webp` } };
+    await sql`insert into media(owner_id,ad_id,object_key,expected_bytes,content_type,purpose,status,variants) values(${admin.id},${one},${'test/seo-pic-' + index},1,'image/webp','ad','ready',${sql.json(variants)})`;
+  }
   try {
     // --- robots + sitemap index ---
     const robots = await open('/robots.txt'); assert.equal(robots.statusCode, 200); assert.match(robots.headers['content-type'], /text\/plain/); assert.match(robots.body, /Sitemap:/);
@@ -46,6 +50,8 @@ test('SEO: robots.txt, sitemaps, canonical address, settings, overrides, redirec
     assert.ok(!ads.includes(`/seo-b/seo-cat/${one}`), 'the other city is not listed');
     assert.ok(!ads.includes(`/${paused}<`), 'paused ads are not listed');
     assert.ok(ads.includes('<image:loc>https://media.example.com/full.webp</image:loc>'), 'picture listed');
+    assert.ok(ads.includes('<image:loc>https://media.example.com/full-5.webp</image:loc>'), 'pictures beyond the first three are listed');
+    assert.ok(ads.includes('<image:loc>https://media.example.com/card-6.webp</image:loc>'), 'card variant is listed when full is absent');
     assert.equal((await open(`/api/ads/${one}`)).json().canonicalHref, '/browse/us/seoland/seo-a');
 
     const locations = (await open('/sitemap-locations.xml')).body;
@@ -102,7 +108,7 @@ test('SEO: robots.txt, sitemaps, canonical address, settings, overrides, redirec
   } finally {
     const attempt = async (work) => { try { await work(); } catch (error) { console.error('cleanup:', error.message); } };
     await attempt(() => sql`delete from seo_redirects`); await attempt(() => sql`delete from seo_pages`); await attempt(() => sql`update seo_settings set data='{}',updated_by=null where id=1`);
-    await attempt(() => sql`delete from media where object_key='test/seo-pic'`); await attempt(() => sql`delete from placements where ad_id in (${one},${paused},${solo})`); await attempt(() => sql`delete from ads where id in (${one},${paused},${solo})`);
+    await attempt(() => sql`delete from media where ad_id=${one}`); await attempt(() => sql`delete from placements where ad_id in (${one},${paused},${solo})`); await attempt(() => sql`delete from ads where id in (${one},${paused},${solo})`);
     await attempt(() => sql`delete from cities where id in (${cityA.id},${cityB.id})`); await attempt(() => sql`delete from audit_events where actor_id=${admin.id}`); await attempt(() => sql`delete from sessions where user_id=${admin.id}`); await attempt(() => sql`delete from users where id=${admin.id}`);
     await app.close();
   }

@@ -48,7 +48,9 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
 
   if (postId && city && service) {
     const ad = await getAd(postId);
-    if (!ad || ad === 'missing') return { title: 'Ad not available', robots: { index: false, follow: true } };
+    // A temporary API outage must not tell Google to remove an existing ad.
+    if (ad === null) throw new Error('Ad data temporarily unavailable');
+    if (ad === 'missing') return { title: 'Ad not available', robots: { index: false, follow: true } };
     const canonical = (ad.canonicalHref || city.href) + '/' + ad.post.category_slug + '/' + ad.post.id;
     const old = settings.indexing.adMaxAgeDays > 0 && Date.now() - new Date(ad.post.created_at).getTime() > settings.indexing.adMaxAgeDays * 86400000;
     const image = ad.images[0]?.variants.full?.url || ad.images[0]?.variants.card?.url;
@@ -127,7 +129,7 @@ export default async function BrowsePage({ params }: Params) {
     const canonical = ad ? (ad.canonicalHref || city.href) + '/' + service.slug + '/' + postId : city.href + '/' + service.slug + '/' + postId;
     return <>
       {ad && <JsonLd data={[
-        settings.schema.ad && adLd({ title: ad.post.title, description: excerpt(ad.post.description), path: canonical, images: ad.images.map((image) => image.variants.full?.url || image.variants.card?.url || '').filter(Boolean).slice(0, 5), published: ad.post.created_at, modified: ad.post.created_at }),
+        settings.schema.ad && adLd({ title: ad.post.title, description: excerpt(ad.post.description), path: canonical, images: ad.images.map((image) => image.variants.full?.url || image.variants.card?.url || '').filter(Boolean), published: ad.post.created_at, modified: ad.post.created_at }),
         settings.schema.breadcrumbs && breadcrumbLd([{ name: 'Home', path: '/' }, { name: country.name, path: country.href }, { name: region.name, path: region.href }, { name: city.name, path: city.href }, { name: service.name, path: city.href + '/' + service.slug }, { name: ad.post.title, path: canonical }]),
       ]} />}
       <PostDetail city={city} region={region} service={service} postId={postId} initial={initial} />
