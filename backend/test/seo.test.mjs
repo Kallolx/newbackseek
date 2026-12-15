@@ -26,11 +26,13 @@ test('SEO: robots.txt, sitemaps, canonical address, settings, overrides, redirec
   const secret = token(); await sql`insert into sessions(token_hash,user_id,expires_at) values(${digest(secret)},${admin.id},now()+interval '1 hour')`;
   const call = (method, url, payload, headers = {}) => app.inject({ method, url, payload, headers: { origin: process.env.ADMIN_ORIGIN, 'x-backpagenew-app': 'admin', cookie: `bpn-admin-session=${secret}`, ...headers } });
   const open = (url, headers = {}) => app.inject({ method: 'GET', url, headers: { 'x-backpagenew-app': 'public', ...headers } });
-  await sql`insert into categories(slug,name,group_name) values('seo-cat','Seo Cat','Test'),('seo-cat-2','Seo Cat 2','Test') on conflict do nothing`;
+  await sql`insert into categories(slug,name,group_name) values('seo-cat','Seo Cat','Test'),('seo-cat-2','Seo Cat 2','Test'),('female-escorts','Retired category','Test') on conflict do nothing`;
   const [cityA] = await sql`insert into cities(country_code,country,region,name,href) values('us','United States','Seoland','Seo A','/browse/us/seoland/seo-a') returning id`;
   const [cityB] = await sql`insert into cities(country_code,country,region,name,href) values('us','United States','Seoland','Seo B','/browse/us/seoland/seo-b') returning id`;
   const ad = async (title, category, status) => (await sql`insert into ads(owner_id,category_slug,title,description,status) values(${admin.id},${category},${title},'A description that is long enough for the test ad.',${status}) returning id`)[0].id;
   const one = await ad('Seo ad one', 'seo-cat', 'published'); const paused = await ad('Seo ad paused', 'seo-cat', 'paused'); const solo = await ad('Seo ad solo', 'seo-cat-2', 'published');
+  const retired = await ad('Retired category ad', 'female-escorts', 'published');
+  await sql`insert into placements(ad_id,city_id) values(${retired},${cityA.id})`;
   // Ad "one" is in both cities (B was added first on purpose): the lowest city id decides the main address.
   await sql`insert into placements(ad_id,city_id) values(${one},${cityB.id}),(${one},${cityA.id}),(${paused},${cityA.id}),(${solo},${cityB.id})`;
   await sql`insert into media(owner_id,ad_id,object_key,expected_bytes,content_type,purpose,status,variants) values(${admin.id},${one},'test/seo-pic',1,'image/webp','ad','ready',${sql.json({ full: { url: 'https://media.example.com/full.webp' }, card: { url: 'https://media.example.com/card.webp' } })})`;
@@ -49,6 +51,10 @@ test('SEO: robots.txt, sitemaps, canonical address, settings, overrides, redirec
     assert.ok(ads.includes(`https://public.example.com/browse/us/seoland/seo-a/seo-cat/${one}<`), 'main address = lowest city id');
     assert.ok(!ads.includes(`/seo-b/seo-cat/${one}`), 'the other city is not listed');
     assert.ok(!ads.includes(`/${paused}<`), 'paused ads are not listed');
+    assert.ok(!ads.includes(`/${retired}<`), 'retired categories never enter ad sitemaps');
+    assert.equal((await open(`/api/ads/${retired}`)).statusCode, 404, 'retired ads are not publicly accessible');
+    assert.ok(!(await open('/api/categories')).json().categories.some(category => category.slug === 'female-escorts'), 'retired category is not offered');
+    assert.equal((await call('POST', `/api/admin/ads/${retired}/status`, { status: 'published' })).statusCode, 400, 'retired ads cannot be republished');
     assert.ok(ads.includes('<image:loc>https://media.example.com/full.webp</image:loc>'), 'picture listed');
     assert.ok(ads.includes('<image:loc>https://media.example.com/full-5.webp</image:loc>'), 'pictures beyond the first three are listed');
     assert.ok(ads.includes('<image:loc>https://media.example.com/card-6.webp</image:loc>'), 'card variant is listed when full is absent');
@@ -57,6 +63,7 @@ test('SEO: robots.txt, sitemaps, canonical address, settings, overrides, redirec
     const locations = (await open('/sitemap-locations.xml')).body;
     for (const path of ['/browse/us', '/browse/us/seoland', '/browse/us/seoland/seo-a']) assert.ok(locations.includes(`https://public.example.com${path}<`), path);
     const listings = (await open('/sitemap-listings-us.xml')).body;
+    assert.ok(!listings.includes('/female-escorts<'), 'retired categories never enter listing sitemaps');
     assert.ok(listings.includes('/browse/us/seoland/seo-a/seo-cat<') && listings.includes('/browse/us/seoland/seo-b/seo-cat-2<'));
     assert.equal((await open('/sitemap-listings-zz.xml')).statusCode, 200, 'unknown country is just empty');
     assert.equal((await open('/sitemap-ads-0.xml')).statusCode, 404);
@@ -108,7 +115,7 @@ test('SEO: robots.txt, sitemaps, canonical address, settings, overrides, redirec
   } finally {
     const attempt = async (work) => { try { await work(); } catch (error) { console.error('cleanup:', error.message); } };
     await attempt(() => sql`delete from seo_redirects`); await attempt(() => sql`delete from seo_pages`); await attempt(() => sql`update seo_settings set data='{}',updated_by=null where id=1`);
-    await attempt(() => sql`delete from media where ad_id=${one}`); await attempt(() => sql`delete from placements where ad_id in (${one},${paused},${solo})`); await attempt(() => sql`delete from ads where id in (${one},${paused},${solo})`);
+    await attempt(() => sql`delete from media where ad_id=${one}`); await attempt(() => sql`delete from placements where ad_id in (${one},${paused},${solo},${retired})`); await attempt(() => sql`delete from ads where id in (${one},${paused},${solo},${retired})`);
     await attempt(() => sql`delete from cities where id in (${cityA.id},${cityB.id})`); await attempt(() => sql`delete from audit_events where actor_id=${admin.id}`); await attempt(() => sql`delete from sessions where user_id=${admin.id}`); await attempt(() => sql`delete from users where id=${admin.id}`);
     await app.close();
   }

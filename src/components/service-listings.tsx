@@ -9,6 +9,7 @@ import { FeedbackToast } from './toast';
 import { PostCard } from './post-card';
 import { PostPagination } from './post-pagination';
 import { isBoldGroup, isBoldService } from '../directory/emphasis';
+import { listingHref } from '../lib/listing-query';
 
 type Service = { name: string; slug: string };
 type Post = { id: string; title: string; description: string; age: number; created_at: string; ranked_at?: string; location?: string; verified?: boolean; image?: { card?: { url: string } } | null };
@@ -26,13 +27,15 @@ type Props = {
   service: Service;
   groups: { name: string; services: Service[] }[];
   dating: boolean;
-  /** First page, rendered on the server so the list appears with the page. */
+  /** Current result page, rendered on the server. */
   initial?: { posts: Post[]; hasMore: boolean };
+  initialPage?: number;
+  initialSearch?: string;
   /** Replaces the default page heading (set in Admin → SEO). */
   heading?: string;
 };
 
-export function ServiceListings({ city, service, groups, dating, initial, heading }: Props) {
+export function ServiceListings({ city, service, groups, dating, initial, initialPage = 1, initialSearch = '', heading }: Props) {
   const router = useRouter();
   const dialog = useRef<HTMLDialogElement>(null);
   const dropdown = useRef<HTMLDivElement>(null);
@@ -44,19 +47,23 @@ export function ServiceListings({ city, service, groups, dating, initial, headin
   const usedInitial = useRef(Boolean(initial));
   const [error, setError] = useState('');
   const [gallery, setGallery] = useState(false);
-  const [query, setQuery] = useState('');
-  const [search, setSearch] = useState('');
+  const [query, setQuery] = useState(initialSearch);
+  const search = initialSearch;
   const [dropdownOpen, setDropdownOpen] = useState(false);
-  const [page, setPage] = useState(1);
+  const page = initialPage;
+  const path = city.href + '/' + service.slug;
   const locked = dating && !accepted;
 
   useEffect(() => {
-    try { setAccepted(sessionStorage.getItem('bpn-adult-21-confirmed') === 'yes'); } catch {}
-    setAgeReady(true);
+    const timer = window.setTimeout(() => {
+      try { setAccepted(sessionStorage.getItem('bpn-adult-21-confirmed') === 'yes'); } catch {}
+      setAgeReady(true);
+    }, 0);
+    return () => window.clearTimeout(timer);
   }, []);
 
   useEffect(() => {
-    // The server already rendered page 1; only fetch when the visitor changes page or searches.
+    // Use the server-rendered result, with a browser fallback if the API was unavailable.
     if (usedInitial.current) { usedInitial.current = false; return; }
     const controller = new AbortController();
     setLoading(true); setError('');
@@ -121,7 +128,7 @@ export function ServiceListings({ city, service, groups, dating, initial, headin
       )}
       {/* Adult listings are in the page but stay hidden (CSS) until the visitor has confirmed 21+.
           A tiny script in <head> marks returning visitors before the first paint. */}
-      {!(ageReady && locked) && (
+      {/* Keep links in the DOM after hydration; CSS still enforces the age gate. */}
         <section className={dating ? 'listings adult-gated' : 'listings'} aria-label="Posts">
           <div className="listing-tools">
             <div className="service-dropdown" ref={dropdown}>
@@ -164,9 +171,9 @@ export function ServiceListings({ city, service, groups, dating, initial, headin
               <button type="button" aria-pressed={gallery} onClick={() => setGallery(true)}>Gallery</button>
             </div>
           </div>
-          <form className="listing-search" onSubmit={(event) => { event.preventDefault(); setSearch(query.trim()); setPage(1); }}>
-            <input type="search" aria-label="Search posts" placeholder="Search title or keyword…" value={query}
-              onChange={(event) => { setQuery(event.target.value); if (!event.target.value) { setSearch(''); setPage(1); } }} />
+          <form className="listing-search" action={path} method="get" onSubmit={(event) => { event.preventDefault(); router.push(listingHref(path, 1, query.trim().slice(0, 120))); }}>
+            <input type="search" name="q" aria-label="Search posts" placeholder="Search title or keyword…" value={query} maxLength={120}
+              onChange={(event) => { setQuery(event.target.value); if (!event.target.value && search) router.push(path); }} />
             <button type="submit">Search</button>
           </form>
           {loading ? <ListingSkeleton gallery={gallery} /> : error ? <><FeedbackToast message={error} /><EmptyState title="Listings could not load" description="Please refresh to try again." /></> : posts.length ? (
@@ -182,9 +189,8 @@ export function ServiceListings({ city, service, groups, dating, initial, headin
               ))}
             </ul>
           ) : <EmptyState title={search ? 'No matching ads' : 'No ads here yet'} description={search ? 'Try another keyword.' : 'Published ads in this city and category will appear here.'} />}
-          {!loading && (posts.length > 0 || page > 1) && <PostPagination page={page} total={pageCount} onChange={(value) => { setPage(value); window.scrollTo({ top: 0, behavior: 'smooth' }); }} />}
+          {!loading && (posts.length > 0 || page > 1) && <PostPagination page={page} total={pageCount} href={(value) => listingHref(path, value, search)} />}
         </section>
-      )}
     </>
   );
 }

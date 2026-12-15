@@ -227,13 +227,13 @@ html[data-member="yes"] .header-member-nav .nav-out { display: none; }
 .post-gallery li { grid-template-columns: minmax(0, 1fr); }
 .post-gallery .post-thumbnail { aspect-ratio:auto;height:180px;max-height:180px; }
 .pagination { display: flex; align-items: center; justify-content: center; gap: 5px; width: 100%; max-width: 100%; min-width: 0; margin: 20px 0 8px; overflow: hidden; }
-.pagination button { flex: 0 0 auto; min-width: 34px; min-height: 34px; padding: 4px 8px; border: 1px solid #ccd3de; border-radius: 5px; background: white; color: #123168; cursor: pointer; }
-.pagination button[aria-current="page"] { border-color: #123168; background: #123168; color: white; }
+.pagination :is(button,a) { display:inline-flex;align-items:center;justify-content:center;text-decoration:none;flex: 0 0 auto; min-width: 34px; min-height: 34px; padding: 4px 8px; border: 1px solid #ccd3de; border-radius: 5px; background: white; color: #123168; cursor: pointer; }
+.pagination :is(button,a)[aria-current="page"] { border-color: #123168; background: #123168; color: white; }
 .pagination button:disabled { color: #a4acb8; cursor: default; }
 .pagination-ellipsis { flex: 0 0 16px; color: #737e8e; text-align: center; }
 @media (max-width: 360px) {
   .pagination { gap: 3px; }
-  .pagination button { min-width: 31px; min-height: 31px; padding-inline: 6px; }
+  .pagination :is(button,a) { min-width: 31px; min-height: 31px; padding-inline: 6px; }
   .pagination-ellipsis { flex-basis: 12px; }
 }
 .post-copy h2 a { color: inherit; }

@@ -22,8 +22,8 @@ async function get<T>(path: string): Promise<T | null | 'missing'> {
 }
 
 // Wrapped in cache(): the page and its metadata ask for the same thing, so it is fetched once per visit.
-export const getFeed = cache(async (cityHref: string, category: string): Promise<Feed | null> => {
-  const result = await get<Feed>(`/api/ads?cityHref=${encodeURIComponent(cityHref)}&category=${encodeURIComponent(category)}&page=1`);
+export const getFeed = cache(async (cityHref: string, category: string, page = 1, search = ''): Promise<Feed | null> => {
+  const result = await get<Feed>(`/api/ads?cityHref=${encodeURIComponent(cityHref)}&category=${encodeURIComponent(category)}&page=${page}&search=${encodeURIComponent(search)}`);
   return result === 'missing' ? null : result;
 });
 

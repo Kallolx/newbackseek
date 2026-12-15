@@ -10,10 +10,11 @@ import { countries } from '../../../directory/areas';
 import { serviceGroups } from '../../../directory/service-groups';
 import { isBoldGroup, isBoldService } from '../../../directory/emphasis';
 import { getAd, getFeed, getStats } from '../../../lib/public-data';
+import { listingHref, listingQuery, type ListingSearchParams } from '../../../lib/listing-query';
 import { adLd, breadcrumbLd, collectionLd, excerpt, faqLd, getSeo, pageMetadata, pageOverride, type Kind } from '../../../lib/seo';
 
 type Place = { name: string; href: string };
-type Params = { params: Promise<{ location?: string[] }> };
+type Params = { params: Promise<{ location?: string[] }>; searchParams?: Promise<ListingSearchParams> };
 
 const allServices = serviceGroups.flatMap((group) => group.services);
 const allCities = countries.flatMap((country) => country.regions.flatMap((region) => region.cities));
@@ -37,7 +38,7 @@ function resolve(location: string[]) {
   return { country, region, city, group, service, postId };
 }
 
-export async function generateMetadata({ params }: Params): Promise<Metadata> {
+export async function generateMetadata({ params, searchParams }: Params): Promise<Metadata> {
   const { location = [] } = await params;
   const place = resolve(location);
   if (!location.length) return pageMetadata({ path: '/browse', kind: 'page', title: 'All Cities – BackpageNew Classifieds in the US, Canada, UK & Australia', description: 'Browse every BackpageNew city: free local classifieds and personal ads in the United States, Canada, the United Kingdom and Australia.', vars: { title: 'All cities' } });
@@ -57,12 +58,15 @@ export async function generateMetadata({ params }: Params): Promise<Metadata> {
     return pageMetadata({ path: canonical, kind: 'ad', vars: { ...vars, city: city.name, title: ad.post.title, excerpt: excerpt(ad.post.description) }, image, noindex: old, type: 'article', published: ad.post.created_at, modified: ad.post.created_at });
   }
   if (service && city) {
-    const feed = await getFeed(city.href, service.slug);
+    const query = listingQuery(await searchParams);
+    const feed = await getFeed(city.href, service.slug, query.page, query.search);
+    if (feed === null) throw new Error('Listing data temporarily unavailable');
     const count = feed?.posts.length ?? 0;
     const adsLine = count ? (feed?.hasMore ? `${count}+ active ads.` : `${count} active ad${count === 1 ? '' : 's'}.`) : '';
     // Pages with (almost) no ads are kept out of Google; they would only dilute the site's quality.
     const thin = feed !== null && count < Math.max(1, settings.indexing.minAdsForListing);
-    return pageMetadata({ path: city.href + '/' + service.slug, kind: 'category', vars: { ...vars, adsLine }, noindex: thin });
+    const path = city.href + '/' + service.slug;
+    return pageMetadata({ path, canonical: listingHref(path, query.page), kind: 'category', vars: { ...vars, adsLine }, noindex: thin || Boolean(query.search) });
   }
   const kind: Kind = city ? 'city' : region ? 'region' : 'country';
   const stats = city ? await getStats(city.href) : null;
@@ -89,7 +93,7 @@ function LocationLinks({ places }: { places: Place[] }) {
 
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
-export default async function BrowsePage({ params }: Params) {
+export default async function BrowsePage({ params, searchParams }: Params) {
   const { location = [] } = await params;
   const { settings } = await getSeo();
   if (!location.length) {
@@ -138,7 +142,10 @@ export default async function BrowsePage({ params }: Params) {
 
   // ----- A city's category (the ad list) -----
   if (service && city && region && group) {
-    const feed = await getFeed(city.href, service.slug);
+    const query = listingQuery(await searchParams);
+    const feed = await getFeed(city.href, service.slug, query.page, query.search);
+    if (feed === null) throw new Error('Listing data temporarily unavailable');
+    if (query.page > 1 && !feed.posts.length) notFound();
     const path = city.href + '/' + service.slug;
     const override = await pageOverride(path);
     return (
@@ -154,12 +161,14 @@ export default async function BrowsePage({ params }: Params) {
           <strong aria-current="page">{service.name}</strong>
         </nav>
         <ServiceListings
-          key={city.href + '/' + service.slug}
+          key={listingHref(path, query.page, query.search)}
           city={city}
           service={service}
           groups={serviceGroups}
           dating={group.name === 'Dating' || group.name === 'Adult'}
           initial={feed ?? undefined}
+          initialPage={query.page}
+          initialSearch={query.search}
           heading={override.h1 || undefined}
         />
         <AdminIntro text={override.intro} />

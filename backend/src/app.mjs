@@ -11,6 +11,7 @@ import {
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { OAuth2Client } from "google-auth-library";
 import { config } from "./config.mjs";
+import { RETIRED_CATEGORIES, isPublicCategory } from './category-policy.mjs';
 import { sql, audit } from "./db.mjs";
 import { token, digest, hashPassword, verifyPassword } from "./security.mjs";
 import { redis, images } from "./queue.mjs";
@@ -38,7 +39,7 @@ const pagination = z.object({
 const adInput = z.object({
   title: z.string().trim().min(5).max(140),
   description: z.string().trim().min(20).max(6000),
-  categorySlug: z.string().min(1).max(100),
+  categorySlug: z.string().min(1).max(100).refine(isPublicCategory, 'This category is no longer available'),
   age: z.number().int().min(18).max(120).optional(),
   location: z.string().max(200).default(""),
   phone: z.string().max(40).default(""),
@@ -465,14 +466,14 @@ export async function buildApp() {
   });
   app.get("/api/categories", async (req, reply) => {
     reply.header("Cache-Control", directoryCache);
-    return { categories: await sql`select * from categories order by group_name,name` };
+    return { categories: await sql`select * from categories where slug not in ${sql(RETIRED_CATEGORIES)} order by group_name,name` };
   });
   app.get("/api/ads", async (req) => {
     const q = pagination
       .extend({
         cityId: z.coerce.number().int().positive().optional(),
         cityHref: z.string().max(300).optional(),
-        category: z.string().max(100),
+        category: z.string().max(100).refine(isPublicCategory, 'This category is no longer available'),
         search: z.string().max(120).default(""),
       })
       .parse(req.query);
@@ -507,7 +508,7 @@ export async function buildApp() {
       const canonical = cities.reduce((best, city) => (!best || Number(city.id) < Number(best.id) ? city : best), null);
       return ad ? { post: ad, images, cities, canonicalHref: canonical?.href || null } : null;
     });
-    if (!result) throw fail(404, "Post not found");
+    if (!result || !isPublicCategory(result.post.category_slug)) throw fail(404, "Post not found");
     return result;
   });
   // Public post data never includes the phone. A deliberate reveal can be challenged
@@ -760,8 +761,8 @@ export async function buildApp() {
       .enum(["bump", "distribute", "status"])
       .parse(req.params.action);
     await sql.begin(async (tx) => {
-      if (!(await tx`select id from ads where id=${adId} and status!='deleted' for update`).length)
-        throw fail(404, "Post not found");
+      const [existing] = await tx`select id,category_slug from ads where id=${adId} and status!='deleted' for update`;
+      if (!existing) throw fail(404, "Post not found");
       if (action === "bump") {
         const [post] = await tx`select status from ads where id=${adId}`;
         if (post.status !== "published") throw fail(400, "Only published ads can be bumped");
@@ -781,6 +782,7 @@ export async function buildApp() {
             status: z.enum(["published", "paused", "rejected", "deleted"]),
           })
           .parse(req.body);
+        if (status === 'published' && !isPublicCategory(existing.category_slug)) throw fail(400, 'This category is no longer available');
         await tx`update ads set status=${status},updated_at=now() where id=${adId}`;
       }
       await audit(tx, req.user.id, "ad." + action, adId, req.body || {});

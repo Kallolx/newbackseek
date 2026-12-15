@@ -7,6 +7,7 @@ import { sql, audit } from './db.mjs';
 import { redis } from './queue.mjs';
 import { config } from './config.mjs';
 import { cached } from './public-cache.mjs';
+import { RETIRED_CATEGORIES } from './category-policy.mjs';
 
 const origin = () => config.SITE_ORIGIN.replace(/\/$/, '');
 const host = () => new URL(config.SITE_ORIGIN).hostname;
@@ -144,7 +145,7 @@ async function remember(key, ttlMs, make) {
 
 export async function listingStats(minAds) {
   return sql`select c.country_code,c.href,p.category_slug,count(*)::int as n,max(p.ranked_at) as lastmod from placements p join cities c on c.id=p.city_id
-    where p.published group by c.country_code,c.href,p.category_slug having count(*) >= ${Math.max(1, minAds)} order by c.href,p.category_slug`;
+    where p.published and p.category_slug not in ${sql(RETIRED_CATEGORIES)} group by c.country_code,c.href,p.category_slug having count(*) >= ${Math.max(1, minAds)} order by c.href,p.category_slug`;
 }
 
 export async function sitemapIndex() {
@@ -159,7 +160,7 @@ export async function sitemapIndex() {
       for (const row of countries) add(`/sitemap-listings-${row.country_code}.xml`);
     }
     if (settings.indexing.sitemaps.ads) {
-      const [{ n, last }] = await sql`select count(*)::int as n,max(updated_at) as last from ads where status='published'`;
+      const [{ n, last }] = await sql`select count(*)::int as n,max(updated_at) as last from ads where status='published' and category_slug not in ${sql(RETIRED_CATEGORIES)}`;
       for (let index = 0; index < Math.max(1, Math.ceil(n / PAGE)); index++) if (n) add(`/sitemap-ads-${index + 1}.xml`, last);
     }
     return `<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${parts.join('\n')}\n</sitemapindex>\n`;
@@ -195,7 +196,7 @@ export async function sitemapAds(page) {
     const rows = await sql`select a.id,a.category_slug,a.updated_at,c.href,
         ${settings.indexing.imagesInSitemap ? sql`coalesce((select json_agg(coalesce(m.variants->'full'->>'url',m.variants->'card'->>'url')) from (select variants from media where ad_id=a.id and status='ready' and purpose='ad' order by created_at,id limit 1000) m),'[]')` : sql`'[]'::json`} as images
       from ads a join cities c on c.id=(select min(city_id) from placements where ad_id=a.id)
-      where a.status='published' and (${maxAge}=0 or a.created_at > now() - (${maxAge} || ' days')::interval)
+      where a.status='published' and a.category_slug not in ${sql(RETIRED_CATEGORIES)} and (${maxAge}=0 or a.created_at > now() - (${maxAge} || ' days')::interval)
       order by a.id limit ${PAGE} offset ${(page - 1) * PAGE}`;
     return urlset(rows.map((row) => urlEntry(`${row.href}/${row.category_slug}/${row.id}`, row.updated_at, (row.images || []).filter(Boolean))));
   });
