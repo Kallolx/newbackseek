@@ -1,23 +1,26 @@
 import Link from 'next/link';
-import Image from 'next/image';
+import { getImageProps } from 'next/image';
 import { HeaderQr } from './header-qr';
 import { MemberNavigation } from './member-navigation';
 
 export function SiteHeader() {
+  const shared = {
+    alt: 'BackpageNew',
+    width: 2172,
+    height: 724,
+    sizes: '(max-width: 600px) 240px, 280px',
+    quality: 80,
+  };
+  const { props: lightLogo } = getImageProps({ ...shared, src: '/brand/backpage-christmas-light.png' });
+  const { props: darkLogo } = getImageProps({ ...shared, src: '/brand/backpage-christmas-dark.png' });
   return (
     <header className="header" id="top"><div className="shell bar">
       <Link className="brand" href="/" aria-label="BackpageNew home" prefetch={false}>
-        <Image
-          className="brand-wordmark"
-          src="/brand/backpage-new-logo.png"
-          alt="BackpageNew"
-          width={2172}
-          height={724}
-          // Shown at most 280 px wide: without this, phones download a 3840 px copy (~120 KB).
-          sizes="(max-width: 600px) 240px, 280px"
-          quality={80}
-          priority
-        />
+        <picture>
+          <source media="(prefers-color-scheme: dark)" srcSet={darkLogo.srcSet} sizes={darkLogo.sizes} />
+          {/* getImageProps supplies the optimized image attributes for both themes. */}
+          <img {...lightLogo} alt="BackpageNew" className="brand-wordmark" loading="eager" fetchPriority="high" />
+        </picture>
       </Link>
       <HeaderQr />
       <MemberNavigation />
