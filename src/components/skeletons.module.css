@@ -8,9 +8,14 @@
 .card { display: grid; grid-template-columns: clamp(84px, 26vw, 140px) minmax(0, 1fr); min-height: 132px; gap: 12px; padding: 10px; border: 1px solid #e0e5ed; border-radius: 8px; background: #f8f9fc; }
 .card > .bone:first-child { height: 120px; }
 .lines { display: flex; flex-direction: column; gap: 9px; padding-top: 2px; min-width: 0; }
-.gallery { grid-template-columns: repeat(auto-fit, minmax(min(100%, 235px), 1fr)); }
-.gallery .card { grid-template-columns: minmax(0, 1fr); }
-.gallery .card > .bone:first-child { height: 180px; }
+.gallery { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.gallery .card { grid-template-columns: minmax(0, 1fr); min-height: 0; }
+.gallery .card > .bone:first-child { height: auto; aspect-ratio: 4 / 3; }
+@media (max-width: 600px) {
+  .gallery { gap: 8px; }
+  .gallery .card { padding: 8px; gap: 8px; }
+  .gallery .card > .bone:first-child { aspect-ratio: 4 / 5; }
+}
 .tools { display: flex; gap: 8px; margin-bottom: 10px; }
 .tools > .bone { height: 38px; }
 
