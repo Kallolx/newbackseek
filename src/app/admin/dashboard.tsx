@@ -90,7 +90,7 @@ export function AdminDashboard({locations,categories}:{locations:LocationCountry
  const rows=list.data?.items||[];const countriesByCity=new Map(locations.flatMap(country=>country.regions.flatMap(region=>region.cities.map(city=>[city.id,`${city.name} · ${region.name} · ${country.name}`]))));
  return <div className={styles.admin}><AppShell header={{height:64}} navbar={{width:245,breakpoint:'md',collapsed:{mobile:!opened}}} padding={{base:'sm',md:'xl'}}>
   <AppShell.Header><Group h="100%" px="md" justify="space-between" wrap="nowrap">
-    <Group wrap="nowrap"><Burger opened={opened} onClick={()=>setOpened(!opened)} hiddenFrom="md" size="sm" aria-label="Toggle navigation"/><Link href="/admin"><img className={styles.logo} src="/brand/backpage-new-logo.png" alt="BackpageNew" width={150} height={50}/></Link><Breadcrumbs visibleFrom="sm" separator={<FiChevronRight size={13}/>}><Text size="sm" c="dimmed">{manager?'Manager portal':'Administration'}</Text><Text size="sm" fw={600}>{label(screen)}</Text></Breadcrumbs></Group>
+    <Group wrap="nowrap"><Burger opened={opened} onClick={()=>setOpened(!opened)} hiddenFrom="md" size="sm" aria-label="Toggle navigation"/><Link href="/admin"><img className={styles.logo} src="/brand/backpage-new-year.png" alt="BackpageNew" width={150} height={50}/></Link><Breadcrumbs visibleFrom="sm" separator={<FiChevronRight size={13}/>}><Text size="sm" c="dimmed">{manager?'Manager portal':'Administration'}</Text><Text size="sm" fw={600}>{label(screen)}</Text></Breadcrumbs></Group>
     <Group gap="xs" wrap="nowrap">
       {may('Views') && <LiveVisitorPill />}
     </Group>

@@ -18,11 +18,7 @@ a:hover { text-decoration: underline; }
 .header .bar { position: relative; display: grid; justify-items: center; gap: 8px; padding: 16px 44px 20px; }
 .brand { display: flex; align-items: center; justify-content: center; width: min(280px, 100%); height: 64px; line-height: 0; }
 .brand img { display: block; height: auto; }
-.brand .brand-images { display: block; width: 100%; }
 .brand .brand-wordmark { width: 100%; height: 62px; object-fit: contain; }
-.brand .brand-wordmark-dark { display: none; }
-html[data-theme="dark"] .brand .brand-wordmark-light { display: none; }
-html[data-theme="dark"] .brand .brand-wordmark-dark { display: block; }
 .header-qr-button { position: absolute; top: 27px; right: 0; display: grid; place-items: center; width: 38px; height: 38px; border: 1px solid #dae1eb; border-radius: 8px; color: #123168; background: white; cursor: pointer; }
 .header-qr-button:hover { background: #f0f3f8; }
 .qr-dialog { width: min(390px, calc(100% - 28px)); max-height: calc(100dvh - 32px); overflow: auto; padding: 20px; border: 1px solid #dae1eb; border-radius: 12px; color: var(--ink); box-shadow: 0 15px 50px #071d4d30; }
